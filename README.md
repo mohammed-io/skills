@@ -56,6 +56,14 @@ Clinical decision support. **For qualified healthcare professionals only — inf
 
 **Specialties:** Cardiology, Pulmonology, Gastroenterology, Neurology, Nephrology, Endocrinology, Infectious Disease, Hematology/Oncology, Psychiatry, Clinical Psychology, Emergency Medicine, Surgery, Pediatrics, OB/GYN, Geriatrics, Dermatology, Urology, Rheumatology, Pharmacology
 
+### In Progress (beta, not shipped)
+
+Public for feedback, not installed by the plugin. See `skills/in-progress/README.md`.
+
+- **Code Style** — universal code discipline: guard clauses, naming, service objects, tests, migrations, review conduct.
+- **QA Guide Wizard** — guided browser QA flows and backend verification from PR changes, self-configured per project.
+- **UI SDK** — build with `@ui-sdk/*` components and behaviors, agent-ready via createAgent/WebMCP.
+
 ### Deprecated
 
 - **Work Tracking** — Enforced work-tracking files before code changes. **Deprecated 2026:** no longer needed — 2026 coding agents track work natively. Kept in `skills/deprecated/` for reference; not installed by the plugin.
