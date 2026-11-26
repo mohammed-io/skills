@@ -1,32 +1,32 @@
 ---
-name: code-style
-description: Mandatory code style for all projects unless declared otherwise by a project-level skill. ALWAYS read and enforce it whenever writing, editing, refactoring, or reviewing any code — every feature, bugfix, test, migration, or PR — even when the user doesn't mention style. Reads the project's CODE_STYLE.md when present; use init ("init code style") to survey a codebase, ask what's unclear, and generate one. Defines the required shape of all code: guard clauses with no else, naming, service objects, workers, serializers, tests, errors, migrations, and review conduct.
+name: code-guidelines
+description: Mandatory code guidelines for all projects unless the project declares its own. ALWAYS read and enforce whenever writing, editing, refactoring, or reviewing any code — every feature, bugfix, test, migration, or PR — even when the user doesn't mention style. Reads the project's CODE_GUIDELINES.md when present (project rulings win); run setup ("setup code guidelines") to survey the code for good and bad patterns, resolve taste decisions with the user — defaulting to simpler, less nesting, fewer comments — and generate one. Defines the required shape of all code: guard clauses with no else, naming, service objects, workers, serializers, tests, errors, migrations, and review conduct.
 ---
 
-# Code Style
+# Code Guidelines
 
 Goals: linear logic, minimal nesting, low perceived complexity, easy to change later, names that make comments unnecessary.
 
-When a rule and "clever" code conflict, the rule wins.
+When a rule and "clever" code conflict, the rule wins. When two approaches are otherwise equal — a pure matter of taste — pick the simpler one: less nesting, fewer comments, smaller surface.
 
 Formatting, quoting, and ordering are the linter's job (rubocop, prettier, oxlint) — configure the tool, don't debate it. This file covers only what linters can't check.
 
-## Project overrides: CODE_STYLE.md
+## Project guidelines: CODE_GUIDELINES.md
 
-If `CODE_STYLE.md` exists in the project root, read it **before** applying any rule below. It is the project's declared style: where it adds to these rules, follow both; where it contradicts this file, CODE_STYLE.md wins for that project. No project file? These rules apply as-is. Create one with the init procedure when a project wants its own decisions recorded.
+If `CODE_GUIDELINES.md` exists in the project root, read it **before** applying any rule below. It is the project's merged guidelines: the universal rules as applied here, the taste decisions the user made during setup, and stack-specific rulings. Where it adds to these rules, follow both; where it contradicts this file, CODE_GUIDELINES.md wins for that project. No project file? These rules apply as-is. Create one with the setup procedure when a project wants its own decisions recorded.
 
-## Init: initialize a project's code style
+## Setup: initialize a project's guidelines
 
-When asked to initialize code style ("init code style", "set up style for this repo"):
+When asked to set up guidelines ("setup code guidelines", "init code guidelines"):
 
-1. **Survey the codebase before asking anything.** Sample representative files — services, models, controllers, workers, tests, frontend components — and audit what is actually there against the rules in this file. Collect evidence with file:line references: guard clauses vs else-chains, naming quality, magic numbers, service object usage, test style, error handling, state handling, migration patterns.
-2. **Classify the findings into three buckets:**
-   - *Good style in use* → adopt it. Existing conventions beat generic taste; write them into CODE_STYLE.md explicitly.
-   - *Contradictions* — code that conflicts with a rule here (deep nesting, else-after-return, bare-string states, uncommented complexity disables, hardcoded user-facing strings). List each with evidence and the rule it violates. Never silently bless a contradiction into the project style.
-   - *Unclear or absent* — anything the codebase can't answer. These become the user questions.
-3. **Ask the user only what the survey couldn't answer.** Keep it to a few questions: e.g. which languages/frameworks the rules apply to; serializer/test/type-checker choices when ambiguous; whether contradicting legacy patterns should be refactored or grandfathered; preferences with no code evidence. Never ask about something the survey already answered.
-4. **Write `CODE_STYLE.md` in the project root.** Structure: adopted rules (reference this skill's rule numbers instead of restating where possible), project-specific additions and deviations, and a **Known conflicts** section listing contradicting code with evidence and the agreed plan (refactor now / grandfather / refactor opportunistically).
-5. **Keep CODE_STYLE.md short.** It records *decisions*, not the rulebook — this skill remains the base layer. Revisit it when the project's conventions change.
+1. **Survey the codebase before asking anything.** Sample representative files — services, models, controllers, workers, serializers, tests, frontend components. Collect evidence with file:line references, and classify into four buckets:
+   - *Good style in use* → adopt it. Existing conventions beat generic taste; record them as rulings.
+   - *Violations* — code contradicting a rule here: deep nesting, else-after-return, bare-string states, magic numbers in branches, uncommented complexity disables. List each with evidence and the rule it violates. Never silently bless a violation into the project guidelines.
+   - *Taste forks* — places where two or more valid approaches coexist or could apply: ternary vs early return, result objects vs exceptions, comment density, test naming, `case` vs hash lookup, extraction vs repetition. These need a human choice.
+   - *Unclear or absent* — anything the code can't answer: which languages/frameworks the rules apply to, serializer/test/type-checker choices. These become the user questions.
+2. **Resolve taste forks with the user.** For each fork, present the options side by side with real code from the repo, state the default recommendation, and ask which they prefer when it is genuinely a matter of taste. The tiebreaker when the user has no preference: **the simpler option — less nesting, fewer comments, smaller surface.** Never ask about something the survey already answered; batch the questions into one pass.
+3. **Write `CODE_GUIDELINES.md` in the project root**, following [CODE-GUIDELINES-FORMAT.md](CODE-GUIDELINES-FORMAT.md): adopted conventions, resolved taste decisions (option chosen + evidence), stack-specific rulings, and a **Known conflicts** section listing violating code with evidence and the agreed plan (refactor now / grandfather / refactor opportunistically).
+4. **Keep CODE_GUIDELINES.md short.** It records *decisions*, not the rulebook — this skill remains the base layer. Re-run setup when the project's conventions change.
 
 ## 1. Guard clauses — no `else` after `return`
 
