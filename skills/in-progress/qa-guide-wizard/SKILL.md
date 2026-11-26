@@ -1,20 +1,16 @@
 ---
 name: qa-guide-wizard
-description: Generate guided browser QA flows and backend verification instructions from PR changes, with compact clickable QA links and step failure reports.
+description: Generate guided browser QA flows and backend verification instructions from PR changes, with compact clickable QA links and step failure reports. Use when asked for QA flows for a PR, or to "set up QA guide wizard".
 ---
 
 ## Setup
 
-Run on first use or when asked to set up/update an integration. Read existing `docs/agents/qa-guide-wizard.md` first and preserve custom instructions.
-
-1. Inspect the stack, global layouts/entrypoints, public directory, environment/preview configuration, package/task scripts, test configs and project agent docs. Discover actual commands; distinguish an installed Playwright suite from browser tools available to the agent.
-2. Create/update `docs/agents/qa-guide-wizard.md` with stack, local/preview URL resolution, app startup/setup, browser tooling, test frameworks and locations, exact full/focused test commands (including example selection), lint/typecheck tasks, runner integration, publishing destinations (PR description, issue tracker, or both), how to resolve their target PR/issue, and additional project instructions. Mark unavailable/unknown tooling explicitly.
-3. Copy `assets/runner.mjs` to `public/qa-guide-wizard.mjs` (or the stack's public equivalent). Add one global module script importing `mount()` and calling it after DOM readiness. Gate the script tag to development and the project's actual preview environment, excluding production. Adapt to the framework's layout/CSP conventions; make repeated setup idempotent.
-4. Verify the copied runner matches the asset, the loader covers destination pages, and environment gates exclude production. Run relevant existing checks and a browser smoke check when available; report any unverified checks.
+- Asked to "set up QA guide wizard" or update it: follow [/setup-qa-guide-wizard](../setup-qa-guide-wizard/SKILL.md).
+- `docs/agents/qa-guide-wizard.md` or the runner integration is missing or outdated: tell the user setup will edit app files, then follow it.
 
 ## Generate QA
 
-Read `docs/agents/qa-guide-wizard.md`. If absent, run Setup first. Inspect the PR diff against its actual parent (account for stacked PRs), affected screens, tests, and prerequisites.
+Read `docs/agents/qa-guide-wizard.md`. Inspect the PR diff against its actual parent (account for stacked PRs), affected screens, tests, and prerequisites.
 
 For browser changes, read [the plan format](references/plans.md), including its Writing clear flows section. The output for a PR is a list of flows — one per user journey. Generate detailed labeled steps: precise targets, one action per step, and an `expect` on every acting step. Use generated fixtures and `fillForm` for forms; include negative paths. Plans contain data, never executable code.
 
@@ -55,4 +51,4 @@ Follow the project context's destinations, target resolution and issue-tracker c
 
 Read failure reports from browser `sessionStorage['qa-guide-wizard:session']` when browser access is available, or accept the copied report. Diagnose by plan id, step, action, expectation, actual error and URL.
 
-Run Setup again if the integration is missing or outdated. Keep the loader available without a plan so saved sessions resume; the panel appears only with a URL plan or saved session.
+The panel appears only with a URL plan or a saved session.
