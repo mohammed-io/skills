@@ -1,0 +1,47 @@
+{
+  "name": "mohammed-skills",
+  "version": "2.0.0",
+  "description": "Mohammed's agent skills: clinical decision support and workflow automation. Skills-first repo; the plugin ships exactly the promoted buckets.",
+  "author": {
+    "name": "Mohammed A. I",
+    "url": "https://github.com/mohammed-io"
+  },
+  "homepage": "https://github.com/mohammed-io/skills",
+  "repository": "https://github.com/mohammed-io/skills",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "medical",
+    "decision-support",
+    "workflow"
+  ],
+  "commands": [
+    "./commands/doctor-diagnose-assistant.md"
+  ],
+  "agents": [
+    "./agents/cardiology.md",
+    "./agents/clinical-psychology.md",
+    "./agents/critical-care.md",
+    "./agents/dermatology.md",
+    "./agents/emergency-medicine.md",
+    "./agents/endocrinology.md",
+    "./agents/gastroenterology.md",
+    "./agents/general-medicine.md",
+    "./agents/geriatrics.md",
+    "./agents/hematology-oncology.md",
+    "./agents/infectious-disease.md",
+    "./agents/nephrology.md",
+    "./agents/neurology.md",
+    "./agents/obgyn.md",
+    "./agents/pediatrics.md",
+    "./agents/pharmacology.md",
+    "./agents/psychiatry.md",
+    "./agents/pulmonology.md",
+    "./agents/rheumatology.md",
+    "./agents/surgery.md",
+    "./agents/urology.md"
+  ],
+  "skills": [
+    "./skills/medical/doctor-diagnose-assistant"
+  ]
+}

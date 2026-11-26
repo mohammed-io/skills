@@ -1,7 +1,10 @@
 ---
 name: work-tracking
-description: Creates and maintains work tracking files before code changes. Tracks progress with progressive todo updates and archives completed work. Use this skill for features, bug fixes, refactoring, and improvements.
+description: DEPRECATED. Creates and maintains work tracking files before code changes. No longer needed - 2026 coding agents track work natively.
 allowed-tools: [Read, Write, Edit, Bash, Glob]
+---
+
+> **DEPRECATED (2026):** This skill is deprecated and no longer maintained. It is no longer needed: 2026 coding agents track work natively (built-in task/todo tracking, session resumption, and progress reporting), so an external enforcement layer only adds friction. Kept in `skills/deprecated/` for reference only; it does not ship in the plugin.
 
 ## When This Skill Activates
 

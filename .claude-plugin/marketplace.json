@@ -1,83 +1,20 @@
 {
-  "name": "agentic-ai-tools",
+  "name": "mohammed-io",
   "owner": {
     "name": "Mohammed A. I",
     "url": "https://github.com/mohammed-io"
   },
-  "metadata": {
-    "description": "Claude Code plugins and skills for AI-assisted development workflow automation",
-    "version": "1.0.0"
-  },
+  "description": "Mohammed's skills as an installable Claude Code plugin.",
   "plugins": [
     {
-      "name": "dev-workflow",
-      "source": "./plugins/dev-workflow",
-      "description": "Development workflow skills including work tracking and task management",
-      "version": "1.0.0",
-      "author": {
-        "name": "Mohammed A. I",
-        "url": "https://github.com/mohammed-io"
-      },
-      "homepage": "https://github.com/mohammed-io/agentic-ai-tools",
-      "repository": "https://github.com/mohammed-io/agentic-ai-tools",
-      "license": "MIT",
+      "name": "mohammed-skills",
+      "source": "./",
+      "description": "Mohammed's agent skills: clinical decision support and workflow automation.",
+      "category": "skills",
       "keywords": [
-        "workflow",
-        "work-tracking",
-        "task-management"
-      ],
-      "category": "workflows",
-      "strict": false,
-      "skills": [
-        "./skills/work-tracking"
-      ]
-    },
-    {
-      "name": "medical-diagnosis",
-      "source": "./plugins/medical-diagnosis",
-      "description": "Medical decision support system with specialty-specific guidance for informational purposes only. NOT a replacement for professional medical care.",
-      "version": "1.0.0",
-      "author": {
-        "name": "Mohammed A. I",
-        "url": "https://github.com/mohammed-io"
-      },
-      "homepage": "https://github.com/mohammed-io/agentic-ai-tools",
-      "repository": "https://github.com/mohammed-io/agentic-ai-tools",
-      "license": "MIT",
-      "keywords": [
+        "skills",
         "medical",
-        "diagnosis",
-        "health",
-        "decision-support",
-        "informational"
-      ],
-      "category": "medical",
-      "strict": false,
-      "commands": [
-        "./commands/doctor-diagnose-assistant.md"
-      ],
-      "agents": [
-        "./agents/cardiology.md",
-        "./agents/clinical-psychology.md",
-        "./agents/critical-care.md",
-        "./agents/dermatology.md",
-        "./agents/emergency-medicine.md",
-        "./agents/endocrinology.md",
-        "./agents/gastroenterology.md",
-        "./agents/general-medicine.md",
-        "./agents/geriatrics.md",
-        "./agents/hematology-oncology.md",
-        "./agents/infectious-disease.md",
-        "./agents/nephrology.md",
-        "./agents/neurology.md",
-        "./agents/obgyn.md",
-        "./agents/pediatrics.md",
-        "./agents/pharmacology.md",
-        "./agents/psychiatry.md",
-        "./agents/pulmonology.md",
-        "./agents/rheumatology.md",
-        "./agents/surgery.md",
-        "./agents/urology.md"
+        "decision-support"
       ]
     }
   ]
