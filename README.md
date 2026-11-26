@@ -60,7 +60,8 @@ Clinical decision support. **For qualified healthcare professionals only — inf
 
 Public for feedback, not installed by the plugin. See `skills/in-progress/README.md`.
 
-- **Code Guidelines** — universal code discipline (guard clauses, naming, service objects, tests, migrations, review conduct) merged with per-project `CODE_GUIDELINES.md`: setup surveys good/bad patterns and taste forks, you pick, defaults to simpler / less nesting / fewer comments.
+- **Code Guidelines** — flat, boring, explicit code style for agents; the project's `CODE_GUIDELINES.md` wins.
+- **Setup Code Guidelines** — run once per project: surveys the code, asks you about taste forks, writes `CODE_GUIDELINES.md`.
 - **QA Guide Wizard** — guided browser QA flows and backend verification from PR changes, self-configured per project.
 - **UI SDK** — build with `@ui-sdk/*` components and behaviors, agent-ready via createAgent/WebMCP.
 
