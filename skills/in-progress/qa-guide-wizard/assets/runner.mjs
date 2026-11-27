@@ -3,7 +3,7 @@
 // `?auto` mounts after DOM readiness; without it, call mount() yourself.
 // Plans are data only. This file is the single source of truth for the plan
 // schema: encode.mjs imports validate/mapKeys/encode/decode from here.
-export const VERSION = '2.0.0'
+export const VERSION = '2.1.0'
 const PARAM = '_qa_plan'
 const STORAGE = 'qa-guide-wizard:session'
 const REPORT = 'qa-guide-wizard:report'
@@ -19,9 +19,13 @@ export const ACTIONS = [
   'drag', 'key', 'navigate', 'assert', 'show', 'wait',
 ]
 export const TARGET_KINDS = ['id', 'name', 'data-testid', 'text', 'contains', 'aria-label', 'role']
-const STEP_KEYS = ['label', 'action', 'target', 'value', 'values', 'destination', 'file', 'expect', 'timeout']
+const STEP_KEYS = ['label', 'action', 'target', 'value', 'values', 'destination', 'file', 'expect', 'timeout', 'unchanged']
 const EXPECT_KEYS = ['target', 'text', 'contains', 'visible', 'value', 'checked', 'url', 'count', 'disabled']
+// Expect keys that inspect an element; an expect without any of them is URL-only.
+const ELEMENT_KEYS = EXPECT_KEYS.filter((key) => key !== 'url')
 const NEEDS_TARGET = new Set(['click', 'type', 'select', 'check', 'upload', 'fillForm', 'drag', 'key'])
+// Actions that change something, so their expectation has to prove the change.
+const isActing = (action = 'show') => !['show', 'assert', 'wait'].includes(action)
 
 // ------------------------------------------------------------------- codecs
 // Versioned codec modules: decode dispatches on the token's leading number,
@@ -33,10 +37,11 @@ const V2_KEYS = {
   config: 'c', delay: 'y', typingDelay: 'z', visible: 'b', checked: 'k', file: 'f',
   type: 'u', size: 'q', color: 'g', width: 'j', height: 'm',
   contains: 'n', role: 'r', url: 'U', count: 'N', disabled: 'B', 'aria-label': 'A',
+  unchanged: 'K', prerequisites: 'P',
 }
-// v1 plans predate width/height/contains/role/url/count/disabled/aria-label.
+// v1 plans predate these keys.
 const V1_KEYS = { ...V2_KEYS }
-for (const key of ['width', 'height', 'contains', 'role', 'url', 'count', 'disabled', 'aria-label'])
+for (const key of ['width', 'height', 'contains', 'role', 'url', 'count', 'disabled', 'aria-label', 'unchanged', 'prerequisites'])
   delete V1_KEYS[key]
 
 export const CODECS = {
@@ -93,6 +98,8 @@ export function validate(plan, opts = {}) {
     bad('Invalid QA plan (version 1, id, title and steps required)')
   if (plan.steps.length > 200) bad('QA plan has more than 200 steps; split it')
   if (plan.start !== undefined && !relative(plan.start)) bad('plan.start must be a same-origin path like /orders')
+  if (plan.prerequisites !== undefined && !(typeof plan.prerequisites === 'string' && plan.prerequisites.trim()))
+    bad('plan.prerequisites must be a non-empty string')
   if (plan.config !== undefined) {
     if (!isObj(plan.config)) bad('plan.config must be an object')
     for (const key of ['delay', 'typingDelay'])
@@ -143,6 +150,14 @@ export function validate(plan, opts = {}) {
         bad(`${at}: expect.count cannot combine with visible/value/checked/disabled`)
       const needsEl = ['visible', 'value', 'checked', 'disabled', 'count'].some((k) => ex[k] !== undefined)
       if (needsEl && !pickers.length && !step.target) bad(`${at}: expect needs a target (set expect.target, text, contains or step.target)`)
+    }
+    if (step.unchanged !== undefined && typeof step.unchanged !== 'boolean') bad(`${at}: unchanged must be true or false`)
+    // "The control I just used is visible" holds whether or not the action worked.
+    if (requireExpect && ex && isActing(action) && ex.visible !== false) {
+      const proof = Object.keys(ex).filter(
+        (key) => key !== 'visible' && !(key === 'target' && JSON.stringify(ex.target) === JSON.stringify(step.target)),
+      )
+      if (!proof.length) bad(`${at}: expect proves nothing; expect new text, a URL, a value or a count`)
     }
     // A step with no expectation would pass vacuously; v1 plans predate the
     // rule and stay decodable.
@@ -610,31 +625,47 @@ function checkUrl(expected) {
   const pattern = new RegExp('^' + expected.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$')
   if (!pattern.test(actual)) throw Error(`Expected URL ${expected}, actual ${actual}`)
 }
-async function inspect(step, timeout) {
+// Throws unless the step's expectation holds right now.
+function verify(step) {
   const ex = step.expect
   if (!ex) return
-  await waitFor(() => {
-    if (ex.url !== undefined) checkUrl(ex.url)
-    const target = expectTarget(step)
-    if (!target) return
-    if (ex.count !== undefined) {
-      const actual = findAll(target).filter(isVisible).length
-      if (actual !== ex.count) throw Error(`Expected ${ex.count} visible ${describeTarget(target)}, found ${actual}`)
-      return
-    }
-    if (ex.visible === false) {
-      const shown = findAll(target).filter(isVisible)
-      if (shown.length) throw Error('Expected target to be hidden: ' + describeTarget(target))
-      return
-    }
-    const el = findTarget(target)
-    if (!isVisible(el)) throw Error('Expected target to be visible: ' + describeTarget(target))
-    if (ex.value !== undefined && el.value !== String(ex.value)) throw Error(`Expected value "${ex.value}", actual "${el.value}"`)
-    const checked = el.checked ?? el.getAttribute('aria-checked') === 'true'
-    if (ex.checked !== undefined && checked !== ex.checked) throw Error(`Expected checked ${ex.checked}, actual ${checked}`)
-    const disabled = el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true'
-    if (ex.disabled !== undefined && disabled !== ex.disabled) throw Error(`Expected disabled ${ex.disabled}, actual ${disabled}`)
-  }, timeout)
+  if (ex.url !== undefined) checkUrl(ex.url)
+  if (ex.url !== undefined && !ELEMENT_KEYS.some((key) => ex[key] !== undefined)) return
+  const target = expectTarget(step)
+  if (!target) return
+  if (ex.count !== undefined) {
+    const actual = findAll(target).filter(isVisible).length
+    if (actual !== ex.count) throw Error(`Expected ${ex.count} visible ${describeTarget(target)}, found ${actual}`)
+    return
+  }
+  if (ex.visible === false) {
+    const shown = findAll(target).filter(isVisible)
+    if (shown.length) throw Error('Expected target to be hidden: ' + describeTarget(target))
+    return
+  }
+  const el = findTarget(target)
+  if (!isVisible(el)) throw Error('Expected target to be visible: ' + describeTarget(target))
+  if (ex.value !== undefined && el.value !== String(ex.value)) throw Error(`Expected value "${ex.value}", actual "${el.value}"`)
+  const checked = el.checked ?? el.getAttribute('aria-checked') === 'true'
+  if (ex.checked !== undefined && checked !== ex.checked) throw Error(`Expected checked ${ex.checked}, actual ${checked}`)
+  const disabled = el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true'
+  if (ex.disabled !== undefined && disabled !== ex.disabled) throw Error(`Expected disabled ${ex.disabled}, actual ${disabled}`)
+}
+// Sampled before an action: true means passing afterwards would prove nothing.
+function provesNothing(step) {
+  if (!isActing(step.action) || step.unchanged) return false
+  try {
+    verify(step)
+    return true
+  } catch {
+    return false
+  }
+}
+async function inspect(step, timeout, stale) {
+  if (!step.expect) return
+  await waitFor(() => verify(step), timeout)
+  if (stale)
+    throw Error('Proves nothing: this expectation was already true before the action. Tighten it, or mark the step "unchanged".')
 }
 
 // ------------------------------------------------------- step descriptions
@@ -645,7 +676,8 @@ export function describeStep(step) {
   let run = action
   if (action === 'navigate') run = `navigate to ${step.value}`
   else if (action === 'wait') run = `wait ${step.value}ms`
-  else if (action === 'fillForm') run = `fillForm ${target} with ${Object.keys(step.values).join(', ')}`
+  else if (action === 'fillForm')
+    run = `fill ${target}: ${Object.entries(step.values).map(([name, value]) => `${name} = ${quote(value?.name ?? value)}`).join(', ')}`
   else if (action === 'upload') run = `upload ${step.file?.name || 'qa.txt'} (${step.file?.type || 'text/plain'}) to ${target}`
   else if (action === 'drag') run = `drag ${target} onto ${describeTarget(step.destination)}`
   else if (action === 'key') run = `press ${[].concat(step.value).join(', ')} on ${target}`
@@ -758,7 +790,9 @@ summary:before{content:'';flex:none;width:0;height:0;border-left:4.5px solid #5b
 details[open]>summary:before{transform:rotate(90deg)}
 summary:hover{color:#e7edf3}
 summary:focus-visible{outline:2px solid #ffbf38;outline-offset:2px;border-radius:4px}
-.steps{position:relative;margin:8px 0 2px;max-height:min(240px,36dvh);overflow:auto;overscroll-behavior:contain;list-style:none;display:grid;gap:2px;scrollbar-width:thin;scrollbar-color:#39434f transparent}
+.prereq{margin:8px 12px 0;font-size:11.5px;line-height:1.5;color:#c6d2dd;overflow-wrap:anywhere}
+.how{display:block;margin-top:2px;font-size:11px;line-height:1.5;color:#8f9dab;overflow-wrap:anywhere}
+.steps{position:relative;margin:8px 0 2px;max-height:min(320px,40dvh);overflow:auto;overscroll-behavior:contain;list-style:none;display:grid;gap:2px;scrollbar-width:thin;scrollbar-color:#39434f transparent}
 .steps li{display:grid;grid-template-columns:16px 1fr;gap:6px;padding:4px 6px;border-radius:6px;font-size:12px;line-height:1.4;color:#aab7c4}
 .steps li.now{background:#1a2129;color:#f2f6fa}
 .steps .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -1261,10 +1295,13 @@ export async function mount() {
           mark()
           track()
         }
+        // Baseline for a tester who performs the action by hand, then presses Check.
+        state.stale = provesNothing(step)
         state.phase = 'act'
         save()
       } else {
         if (state.phase === 'act') {
+          state.stale = provesNothing(step)
           // Persist before an action that may unload this document; verify after reload.
           state.phase = 'verify'
           save()
@@ -1272,7 +1309,7 @@ export async function mount() {
           await perform(step, state.plan.config?.typingDelay ?? 10)
         }
         stage = 'verify'
-        await inspect(step, step.timeout)
+        await inspect(step, step.timeout, state.stale)
         record()
       }
     } catch (error) {
@@ -1281,6 +1318,12 @@ export async function mount() {
     busy = false
     render()
     schedule()
+  }
+  // The tester (or an agent) already did the action: verify without repeating it.
+  const check = () => {
+    if (busy || state.failed || state.phase !== 'act') return
+    state.phase = 'verify'
+    return advance()
   }
   const retry = () => {
     if (!state.failed) return
@@ -1311,6 +1354,7 @@ export async function mount() {
   window.qaGuideWizard = {
     snapshot: () => ({ ...JSON.parse(JSON.stringify(state)), busy }),
     next: () => advance(),
+    check,
     pause: () => {
       state.playing = false
       clearTimeout(timer)
@@ -1392,10 +1436,12 @@ export async function mount() {
       if (done) {
         body.append(h('p', { className: 'tally ' + (counts.failed ? 'bad' : counts.skipped ? 'skip' : 'ok') }, counts.failed ? `${counts.failed} of ${total} steps failed` : counts.skipped ? `Not fully verified: ${counts.passed} passed, ${counts.skipped} skipped` : `All ${total} steps passed`))
       } else {
+        if (state.index === 0 && state.plan.prerequisites)
+          body.append(h('p', { className: 'prereq' }, `Before you start: ${state.plan.prerequisites}`))
         body.append(h('p', { className: 'label' }, step.label))
         const description = describeStep(step)
         body.append(h('dl', { className: 'detail' },
-          h('dt', {}, 'Run'), h('dd', {}, description.run),
+          h('dt', {}, 'Do'), h('dd', {}, description.run),
           description.expect ? h('dt', {}, 'Expect') : null, description.expect ? h('dd', {}, description.expect) : null))
       }
       if (state.failed) {
@@ -1414,6 +1460,9 @@ export async function mount() {
         nav.push(
           btn(icon(state.playing ? 'pause' : 'play'), togglePlay, { id: 'play', extra: 'transport' + (state.playing ? ' on' : ''), 'aria-label': state.playing ? 'Pause' : 'Autoplay', title: state.playing ? 'Pause playback' : 'Autoplay the remaining steps (stops at a failure)' }),
           btn(state.phase === 'act' ? 'Act →' : 'Next →', advance, { primary: true, id: 'next', disabled: busy }),
+          ...(state.phase === 'act' && isActing(step.action)
+            ? [btn('Check', check, { id: 'check', disabled: busy, title: 'I did this step myself: check the result' })]
+            : []),
           btn('Restart', restart, { ghost: true, id: 'restart' }),
         )
       } else {
@@ -1436,9 +1485,13 @@ export async function mount() {
         h('ol', { className: 'steps', '@scroll': (event) => (ui.stepsScroll = event.target.scrollTop), signal }, ...steps().map((s, i) => {
           const status = results.get(i + 1)?.status
           const [mark_, cls, word] = i === state.index && !done && !status ? ['●', 'now', 'current'] : glyph(status)
+          const { run, expect } = describeStep(s)
           return h('li', i === state.index && !done ? { className: 'now', 'aria-current': 'step' } : {},
             h('span', { className: 'g ' + cls }, h('span', { 'aria-hidden': 'true' }, mark_), h('span', { className: 'sr' }, word + ': ')),
-            h('span', { className: 't' }, `${i + 1}. ${s.label}`))
+            h('div', {},
+              h('span', { className: 't' }, `${i + 1}. ${s.label}`),
+              h('span', { className: 'how' }, `Do: ${run}`),
+              expect ? h('span', { className: 'how' }, `Expect: ${expect}`) : null))
         }))))
 
       const delay = h('input', { type: 'number', min: '0', max: '60000', value: state.plan.config?.delay ?? 1000, '@change': (event) => configure('delay', event), signal })
@@ -1555,7 +1608,7 @@ export async function mount() {
     busy = true
     const step = steps()[state.index]
     try {
-      await inspect(step, step.timeout)
+      await inspect(step, step.timeout, state.stale)
       record()
     } catch (error) {
       record(error, 'failed', 'verify')

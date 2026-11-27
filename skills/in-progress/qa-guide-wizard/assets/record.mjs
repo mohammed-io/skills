@@ -5,8 +5,6 @@
 //                            starts signed in and carries no sign-in steps
 //   --submit-after N        when step N has passed, pause and click the form's submit
 //                            button (the human action a plan leaves to the tester)
-//   --registration           when step 1 has passed, complete the registration wizard's
-//                            account and kind steps (or --submit-after N to pick the step)
 //   --hold MS                keep recording MS after the run ends (default 2500)
 // Exit: 0 all steps passed, 1 a step failed, 2 usage/mount error, 3 Playwright missing.
 // Run from the project root so Playwright resolves from the project. CHROME_PATH picks the browser.
@@ -31,12 +29,11 @@ const email = option('--email')
 const password = option('--password')
 const submitAfter = Number(option('--submit-after') || 0)
 const hold = Number(option('--hold') || 2500)
-const registration = flag('--registration')
 const login = flag('--login')
 const [link, out] = argv
 
 if (!link || !out) {
-  console.error('Usage: node record.mjs <link> <out.webm> [--email E --password P --submit-after N --registration --hold MS]')
+  console.error('Usage: node record.mjs <link> <out.webm> [--login --email E --password P --submit-after N --hold MS]')
   process.exit(2)
 }
 
@@ -100,39 +97,21 @@ try {
   await fill('email', email)
   await fill('password', password)
 
-  // What the tester does by hand while the plan waits: submit the staged form, or
-  // finish the registration wizard. It runs once, as soon as step N has passed.
-  const humanAction = registration
-    ? async () => {
-        await fill('first_name', 'QA')
-        await fill('last_name', 'Video')
-        await fill('password_confirmation', password || 'password11223344')
-        await page.getByRole('button', { name: 'Continue' }).click()
-        await page.getByRole('button', { name: /Physical place/ }).click()
-        await page.getByRole('button', { name: 'Continue' }).click()
-        await sleep(800)
-      }
-    : submitAfter
-      ? async () => {
-          await page.locator('button[type=submit]').first().click()
-          await sleep(1500)
-        }
-      : undefined
-  const humanAfter = submitAfter || 1
-
   await read(() => window.qaGuideWizard.play())
 
-  let acted = !humanAction
+  // With --submit-after, the tester's manual submit happens once, after step N passes.
+  let acted = !submitAfter
   const deadline = Date.now() + 240_000
   while (Date.now() < deadline) {
     const s = await snapshot()
     if (s) {
       state = s
       const passed = s.results.filter((r) => r.status === 'passed').length
-      if (!acted && passed >= humanAfter) {
+      if (!acted && passed >= submitAfter) {
         acted = true
         await read(() => window.qaGuideWizard.pause())
-        await humanAction()
+        await page.locator('button[type=submit]').first().click()
+        await sleep(1500)
         // Pause cannot stop a step already in flight; if it timed out while we acted, redo it.
         await read(() => {
           const wizard = window.qaGuideWizard

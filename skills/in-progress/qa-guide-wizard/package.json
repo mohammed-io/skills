@@ -1,0 +1,11 @@
+{
+  "name": "qa-guide-wizard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-force-exit assets/runner.test.mjs assets/encode.test.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

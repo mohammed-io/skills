@@ -29,11 +29,13 @@ For a mounted guide, prefer its public bridge so results and the two-phase state
 ```js
 await page.evaluate(() => window.qaGuideWizard.pause())
 await page.evaluate(() => window.qaGuideWizard.next()) // highlight
-await page.evaluate(() => window.qaGuideWizard.next()) // act/check
+await page.evaluate(() => window.qaGuideWizard.next()) // act, then verify
+// Or, instead of the second next(): drive the control yourself, then verify only.
+await page.evaluate(() => window.qaGuideWizard.check())
 const report = await page.evaluate(() => window.qaGuideWizard.report())
 const snapshot = await page.evaluate(() => window.qaGuideWizard.snapshot())
 ```
 
 `play()` resumes autoplay. `snapshot()` includes the expanded plan, current phase, index, configuration and recorded results. Raw state is also available at `sessionStorage['qa-guide-wizard:session']`. The bridge exists only after a plan mounts. Avoid racing autoplay and browser commands; pause first, then wait for any running action to finish. Calls to action helpers alone do not append guide results.
 
-For controls requiring trusted browser input, Playwright can operate them directly with locators, press, setInputFiles or dragTo, then inspect the page. Report those checks separately; do not claim an unsupported runner action passed. Browser evaluation is an integration API, not executable JavaScript embedded in a plan.
+For controls requiring trusted browser input, operate them with the browser tool (locators, press, setInputFiles, dragTo) between `next()` and `check()`, so the result lands in the report. Browser evaluation is an integration API, not executable JavaScript embedded in a plan.

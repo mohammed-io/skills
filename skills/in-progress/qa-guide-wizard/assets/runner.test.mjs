@@ -96,8 +96,101 @@ test('a failed step can be skipped and the run finishes with the failure counted
   assert.equal(guide(), undefined)
 })
 
+const onePlan = (step) => ({ version: 1, id: 'one', title: 'One', steps: [{ timeout: 100, ...step }] })
+const saveClick = (expect, extra) => ({ label: 'Click Save', action: 'click', target: { text: 'Save' }, expect, ...extra })
+
+// Mounts a one-step plan, runs it through the panel and returns the recorded result.
+async function runStep(html, step, onClick = () => {}) {
+  page(html)
+  document.querySelector('button').addEventListener('click', onClick)
+  saveSession(onePlan(step))
+  await mount()
+  button('Next →').click()
+  await sleep(50)
+  button('Act →').click()
+  await sleep(400)
+  const [result] = session().results
+  dismiss()
+  return result
+}
+const addText = (text) => () => document.body.append(Object.assign(document.createElement('p'), { textContent: text }))
+
+test('an expectation that already holds before the action fails as proof of nothing', async () => {
+  const result = await runStep('<h1>Reward created</h1><button>Save</button>', saveClick({ text: 'Reward created' }))
+  assert.equal(result.status, 'failed')
+  assert.match(result.error, /already true before the action/)
+})
+
+test('an expectation that becomes true through the action passes', async () => {
+  const result = await runStep('<button>Save</button>', saveClick({ text: 'Reward created' }), addText('Reward created'))
+  assert.equal(result.status, 'passed')
+})
+
+test('a step declared unchanged passes when the state correctly stays the same', async () => {
+  const step = saveClick({ text: 'Draft' }, { unchanged: true })
+  const result = await runStep('<p>Draft</p><button>Save</button>', step)
+  assert.equal(result.status, 'passed')
+  const plan = onePlan(step)
+  assert.deepEqual(await decode(await encode(plan)), plan)
+})
+
+test('a url-only expectation passes after a redirect removes the clicked control', async () => {
+  const result = await runStep('<button>Save</button>', saveClick({ url: '/business/rewards/1' }), () => {
+    history.pushState({}, '', '/business/rewards/1')
+    document.querySelector('button').remove()
+  })
+  assert.equal(result.status, 'passed', result.error)
+})
+
+test('"the clicked control is visible" is rejected as proof', async () => {
+  for (const expect of [{ visible: true }, { target: { text: 'Save' } }, { target: { text: 'Save' }, visible: true }])
+    await assert.rejects(() => encode(onePlan(saveClick(expect))), /proves nothing/)
+  await assert.doesNotReject(() => encode(onePlan(saveClick({ visible: false }))))
+  await assert.rejects(() => encode(onePlan(saveClick({ text: 'x' }, { unchanged: 'yes' }))), /unchanged/)
+})
+
+test('a tester can perform the action by hand and have the guide check the result', async () => {
+  page('<button>Save</button>')
+  let clicks = 0
+  const target = document.querySelector('button')
+  target.addEventListener('click', () => {
+    clicks++
+    addText('Reward created')()
+  })
+  saveSession(onePlan(saveClick({ text: 'Reward created' })))
+  await mount()
+  button('Next →').click()
+  await sleep(50)
+  target.click()
+  button('Check').click()
+  await sleep(200)
+  assert.equal(session().results[0].status, 'passed')
+  assert.equal(clicks, 1)
+  dismiss()
+})
+
+test('the guide shows prerequisites, the values to enter and every step with its expectation', async () => {
+  page('<form id="reward"><input name="name"></form>')
+  const plan = {
+    version: 1, id: 'shown', title: 'Shown', prerequisites: 'Signed in as owner@example.com',
+    steps: [
+      { label: 'Enter the reward name', action: 'fillForm', target: { id: 'reward' }, values: { name: 'QA coffee' }, expect: { target: { name: 'name' }, value: 'QA coffee' } },
+      { label: 'Open the list', action: 'navigate', value: '/business/rewards', expect: { text: 'Rewards' } },
+    ],
+  }
+  assert.deepEqual(await decode(await encode(plan)), plan)
+  saveSession(plan)
+  await mount()
+  const shown = guide().textContent
+  assert.match(shown, /Signed in as owner@example\.com/)
+  assert.match(shown, /name = "QA coffee"/)
+  assert.match(guide().querySelector('.steps').textContent, /navigate to \/business\/rewards.*text "Rewards" visible/)
+  dismiss()
+})
+
 test('autoplay resumes by itself when the plan is mounted on a new page load', async () => {
-  page('<button id="save">Save</button><p>Created</p>')
+  page('<button id="save">Save</button>')
+  document.getElementById('save').addEventListener('click', addText('Created'))
   saveSession(
     {
       version: 1, id: 'resume', title: 'Resume', config: { delay: 0 },

@@ -64,6 +64,7 @@ Public for feedback, not installed by the plugin. See `skills/in-progress/README
 - **Setup Code Guidelines** — run once per project: surveys the code, asks you about taste forks, writes `CODE_GUIDELINES.md`.
 - **QA Guide Wizard** — guided browser QA flows and backend verification from PR changes, self-configured per project.
 - **Setup QA Guide Wizard** — run once per project: adds the runner script to the app (not production) and writes its config.
+- **QA Challenge** — challenge a change's assumptions, break it, and prove it recovers.
 - **UI SDK** — build with `@ui-sdk/*` components and behaviors, agent-ready via createAgent/WebMCP.
 
 ### Deprecated
