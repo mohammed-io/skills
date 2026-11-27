@@ -5,7 +5,11 @@ description: Generate guided browser QA flows and backend verification instructi
 
 # QA guide wizard
 
-Read `docs/agents/qa-guide-wizard.md`. If it or the runner is missing or outdated, or you are asked to set up or update, say that setup edits app files, then follow [/setup-qa-guide-wizard](../setup-qa-guide-wizard/SKILL.md).
+## 0. Required before anything else
+
+**Find and read `docs/agents/qa-guide-wizard.md` from the repository root, in full, before any other step.** It holds the project's hosts, format and picture rules, and it wins over this skill. If your branch does not have it, read it with `git show origin/<base branch>:docs/agents/qa-guide-wizard.md`. Without that file, do not guess the format and do not continue to the steps below.
+
+If that file or the runner is missing or outdated, or you are asked to set up or update, say that setup edits app files, then follow [/setup-qa-guide-wizard](../setup-qa-guide-wizard/SKILL.md).
 
 ## 1. Claims
 
