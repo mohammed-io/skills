@@ -22,6 +22,7 @@ skills/
 │   │   ├── README.md
 │   │   └── doctor-diagnose-assistant/
 │   ├── in-progress/                   # Beta — public, feedback wanted, NOT in the plugin
+│   ├── skill-self-improvement/        # Skills that improve these skills, NOT in the plugin
 │   ├── misc/                          # Kept but rarely used, NOT in the plugin
 │   └── deprecated/                    # Retired skills, kept for reference
 │       ├── README.md
@@ -43,6 +44,7 @@ Skills live in bucket folders along two axes: what they are for, and their promo
 | `engineering/` | Promoted | Yes |
 | `medical/` | Promoted | Yes |
 | `in-progress/` | Beta | No |
+| `skill-self-improvement/` | Improves other skills | No |
 | `misc/` | Kept, not promoted | No |
 | `deprecated/` | Retired | No |
 
@@ -73,6 +75,12 @@ Clinical decision support. **For qualified healthcare professionals only — inf
 Public for feedback, not installed by the plugin. See `skills/in-progress/README.md`.
 
 - **UI SDK** — build with `@ui-sdk/*` components and behaviors, agent-ready via createAgent/WebMCP.
+
+### Skill Self-Improvement (not shipped)
+
+Not installed by the plugin. See `skills/skill-self-improvement/README.md`.
+
+- **Improve Code Guidelines** — run as a command: surgically improves the two code-guidelines skills on code shape only.
 
 ### Deprecated
 
