@@ -17,6 +17,7 @@ My agent skills, organized skills-first: the `skills/` tree is the source of tru
 ```
 skills/
 ├── skills/                            # Source of truth
+│   ├── engineering/                   # PROMOTED — code style and QA
 │   ├── medical/                       # PROMOTED — clinical decision support
 │   │   ├── README.md
 │   │   └── doctor-diagnose-assistant/
@@ -39,6 +40,7 @@ Skills live in bucket folders along two axes: what they are for, and their promo
 
 | Bucket | Status | Shipped in plugin |
 |---|---|---|
+| `engineering/` | Promoted | Yes |
 | `medical/` | Promoted | Yes |
 | `in-progress/` | Beta | No |
 | `misc/` | Kept, not promoted | No |
@@ -47,6 +49,16 @@ Skills live in bucket folders along two axes: what they are for, and their promo
 Every bucket has a `README.md` listing its skills with one-line descriptions. Promoted skills must appear in `.claude-plugin/plugin.json`'s `skills` array; nothing else ships.
 
 ## Skills
+
+### Engineering
+
+Installed with the plugin as `/mohammed-skills:<skill>`. See `skills/engineering/README.md`.
+
+- **Code Guidelines** — flat, boring, explicit code style for agents; the project's `CODE_GUIDELINES.md` wins.
+- **Setup Code Guidelines** — run once per project: surveys the code, asks you about taste forks, writes `CODE_GUIDELINES.md`.
+- **QA Guide Wizard** — guided browser QA flows and backend verification from PR changes, self-configured per project.
+- **Setup QA Guide Wizard** — run once per project: adds the runner script to the app (not production) and defines how QA appears on pull requests.
+- **QA Challenge** — challenge a change's assumptions, break it, and prove it recovers.
 
 ### Medical
 
@@ -60,11 +72,6 @@ Clinical decision support. **For qualified healthcare professionals only — inf
 
 Public for feedback, not installed by the plugin. See `skills/in-progress/README.md`.
 
-- **Code Guidelines** — flat, boring, explicit code style for agents; the project's `CODE_GUIDELINES.md` wins.
-- **Setup Code Guidelines** — run once per project: surveys the code, asks you about taste forks, writes `CODE_GUIDELINES.md`.
-- **QA Guide Wizard** — guided browser QA flows and backend verification from PR changes, self-configured per project.
-- **Setup QA Guide Wizard** — run once per project: adds the runner script to the app (not production) and writes its config.
-- **QA Challenge** — challenge a change's assumptions, break it, and prove it recovers.
 - **UI SDK** — build with `@ui-sdk/*` components and behaviors, agent-ready via createAgent/WebMCP.
 
 ### Deprecated

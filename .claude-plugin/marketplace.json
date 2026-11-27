@@ -9,10 +9,12 @@
     {
       "name": "mohammed-skills",
       "source": "./",
-      "description": "Mohammed's agent skills: clinical decision support and workflow automation.",
+      "description": "Mohammed's agent skills: engineering, QA and clinical decision support.",
       "category": "skills",
       "keywords": [
         "skills",
+        "engineering",
+        "qa",
         "medical",
         "decision-support"
       ]

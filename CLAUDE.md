@@ -4,6 +4,7 @@ Skills-first repo, modeled on [mattpocock/skills](https://github.com/mattpocock/
 
 ## Buckets
 
+- `skills/engineering/`: promoted — ships in the plugin
 - `skills/medical/`: promoted — ships in the plugin
 - `skills/in-progress/`: beta, public on purpose, not shipped
 - `skills/misc/`: kept but rarely used, not promoted

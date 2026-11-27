@@ -1,7 +1,7 @@
 {
   "name": "mohammed-skills",
-  "version": "2.0.0",
-  "description": "Mohammed's agent skills: clinical decision support and workflow automation. Skills-first repo; the plugin ships exactly the promoted buckets.",
+  "version": "2.1.0",
+  "description": "Mohammed's agent skills: engineering, QA and clinical decision support. Skills-first repo; the plugin ships exactly the promoted buckets.",
   "author": {
     "name": "Mohammed A. I",
     "url": "https://github.com/mohammed-io"
@@ -11,6 +11,8 @@
   "license": "MIT",
   "keywords": [
     "skills",
+    "engineering",
+    "qa",
     "medical",
     "decision-support",
     "workflow"
@@ -42,6 +44,11 @@
     "./agents/urology.md"
   ],
   "skills": [
+    "./skills/engineering/code-guidelines",
+    "./skills/engineering/setup-code-guidelines",
+    "./skills/engineering/qa-guide-wizard",
+    "./skills/engineering/setup-qa-guide-wizard",
+    "./skills/engineering/qa-challenge",
     "./skills/medical/doctor-diagnose-assistant"
   ]
 }
