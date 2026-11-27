@@ -17,6 +17,17 @@ Write **flat, boring, greppable** code: reads top to bottom, cheap to change, na
 3. Apply the rules to the code you write or review. Leave formatting to the linter, and report breaks in untouched code instead of fixing them.
 4. Done when every changed hunk passes every rule. Between two options that both pass, take less nesting, fewer comments, smaller surface.
 
+## The project file
+
+`CODE_GUIDELINES.md` shows **how code looks** in one project. Every entry, whether written at setup or added later:
+
+- is a pattern a reviewer can pass or fail from the diff;
+- adds to this skill and the linter: a choice they leave open, or a stricter or different one;
+- shows a short real snippet where one exists, cited as `path` (`symbol`);
+- binds new and changed lines.
+
+Product and design rules live in the design docs, PR and QA steps in the PR docs, and debt and plans in the issue tracker.
+
 ## Flow
 
 - **Guard first.** Edge cases exit early; the happy path stays unindented. After `return`, `throw`, or `raise`, continue without `else`.
