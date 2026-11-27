@@ -40,7 +40,27 @@ To drive flows with a browser tool, use [the browser API](references/browser-api
 
 Encode all flows at once, once per host in the project doc: `node <skill>/assets/encode.mjs flow1.json flow2.json <host>`. Links never chain.
 
+### Link format
+
+`encode.mjs` prints each link ready to paste. Write that line into the PR description unchanged, alone on its line, under the flow's `### Flow <number> — <title>` heading, exactly one per flow:
+
+```markdown
+[Open the QA flow](<url>)
+```
+
+Never type, shorten or edit a link. A placeholder, a bare URL or other link text is not a link. An unrun flow still has its link, plus `unrun: <reason>`. A change with nothing to open in a browser says `No browser flow: <reason>` instead of flows.
+
 Follow the project doc's format, pictures and destinations exactly, with steps and expectations taken from the plans. Unless asked for a draft, update the one existing QA section, preserve the rest, and read it back, checking that pictures render. Report a failed upload or write.
+
+### Check
+
+Run the checker on the description before publishing, and again on what you read back:
+
+```bash
+node <skill>/assets/check.mjs body.md   # or: gh pr view <number> --json body --jq .body | node <skill>/assets/check.mjs -
+```
+
+Done only when it prints `QA guide: passed`. Fix the guide, never the checker. If it fails, the guide is not published and the work is not finished.
 
 For failure reports and video, see [reports and recordings](references/recording.md).
 

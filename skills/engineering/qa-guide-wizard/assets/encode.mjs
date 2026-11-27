@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { linkLine } from './check.mjs'
 import { encode } from './runner.mjs'
 
 const args = process.argv.slice(2)
@@ -27,7 +28,8 @@ const results = await Promise.all(
 )
 const ok = results.filter((result) => result.ok)
 const failed = results.filter((result) => !result.ok)
-const format = plans.length === 1 ? ({ url }) => url : ({ title, url }) => `${title}\t${url}`
+// Printed ready to paste into the pull request, in the only form check.mjs accepts.
+const format = plans.length === 1 ? ({ url }) => linkLine(url) : ({ title, url }) => `${title}\t${linkLine(url)}`
 const lines = ok.map(format)
 if (lines.length) console.log(lines.join('\n'))
 failed.forEach(({ path, message }) => console.error(`${path}: ${message}`))
