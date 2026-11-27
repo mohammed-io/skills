@@ -8,7 +8,7 @@ import { decode } from './runner.mjs'
 /** The one way a QA link is written in a pull request. */
 export const linkLine = (url) => `[Open the QA flow](${url.replaceAll('(', '%28').replaceAll(')', '%29')})`
 
-const LINK_FORMAT = linkLine('<url with ?_qa_plan=…>').replace('%28', '(')
+const LINK_FORMAT = linkLine('<host><start path>?_qa_plan=<token>')
 const LINK_LINE = /^\[Open the QA flow\]\((https?:\/\/[^\s()<>]+)\)$/
 const FLOW_HEADING = /^### Flow \d+ — \S/
 const NO_FLOW = /^No browser flow: \S/

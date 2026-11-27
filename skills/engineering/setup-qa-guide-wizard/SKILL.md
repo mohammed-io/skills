@@ -50,7 +50,7 @@ Run once per project, and again to update. Tell the user which files you will ch
 ### Flow 1 — <title>
 Prerequisites: <role, data, flags>
 
-[Open the QA flow](<url printed by encode.mjs, one line per flow>)
+[Open the QA flow](<host><start path>?_qa_plan=<token>)
 
 1. <step>
    Expect: <result>

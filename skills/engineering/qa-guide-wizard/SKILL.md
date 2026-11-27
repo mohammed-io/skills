@@ -45,10 +45,10 @@ Encode all flows at once, once per host in the project doc: `node <skill>/assets
 `encode.mjs` prints each link ready to paste. Write that line into the PR description unchanged, alone on its line, under the flow's `### Flow <number> — <title>` heading, exactly one per flow:
 
 ```markdown
-[Open the QA flow](<url>)
+[Open the QA flow](<host><start path>?_qa_plan=<token>)
 ```
 
-Never type, shorten or edit a link. A placeholder, a bare URL or other link text is not a link. An unrun flow still has its link, plus `unrun: <reason>`. A change with nothing to open in a browser says `No browser flow: <reason>` instead of flows.
+The URL must carry the `_qa_plan` query parameter with the encoded token (`&_qa_plan=` when the start path already has a query). A URL without it is not a QA link. Never type, shorten or edit a link. A placeholder, a bare URL or other link text is not a link. An unrun flow still has its link, plus `unrun: <reason>`. A change with nothing to open in a browser says `No browser flow: <reason>` instead of flows.
 
 Follow the project doc's format, pictures and destinations exactly, with steps and expectations taken from the plans. Unless asked for a draft, update the one existing QA section, preserve the rest, and read it back, checking that pictures render. Report a failed upload or write.
 
