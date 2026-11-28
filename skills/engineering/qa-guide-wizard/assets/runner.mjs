@@ -917,6 +917,11 @@ function makeShell(signal) {
     style: { position: 'fixed', zIndex: '2147483647', left: '12px', top: '12px' },
   })
   const shadow = host.attachShadow({ mode: 'open' })
+  // Wizard controls live outside the app's overlay and must leave it focused.
+  shadow.addEventListener('pointerdown', (event) => event.stopPropagation(), { signal })
+  shadow.addEventListener('mousedown', (event) => {
+    if (event.target.closest('button, summary, header')) event.preventDefault()
+  }, { signal })
   // adoptedStyleSheets and CSSOM styles survive strict CSP (no inline <style>)
   // and Trusted Types (no innerHTML anywhere in this file).
   try {

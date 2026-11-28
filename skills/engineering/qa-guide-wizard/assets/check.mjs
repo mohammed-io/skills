@@ -3,6 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { text } from 'node:stream/consumers'
 import { pathToFileURL } from 'node:url'
+import { parseArgs } from 'node:util'
 import { decode } from './runner.mjs'
 
 // Kinds that survive a wording or translation change.
@@ -15,6 +16,56 @@ export const fragileTargets = (plan) =>
       .filter((target) => target && !STABLE_KINDS.some((kind) => kind in target))
       .map((target) => `step ${index + 1} "${step.label}": ${JSON.stringify(target)}`),
   )
+
+const DATABASE_ID = /(?:^|[^a-f0-9])(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-f0-9]{24})(?![a-f0-9])/i
+const MACHINE_PATH = /(?:^|[\s"'])\/(?:Users|home|private\/tmp|tmp|var\/folders)\/|(?:^|[\s"'])[a-z]:\\/i
+const NUMERIC_PATH_SEGMENT = /\/\d+(?=\/|[?#]|$)/
+const NUMERIC_ID_QUERY = /[?&](?:id|[\w-]*(?:_id|-id|Id|ID))=\d+(?=[&#]|$)/
+
+function portableValue(value, field, isRoute = false) {
+  if (typeof value !== 'string') return []
+  let decoded = value
+  try {
+    decoded = decodeURIComponent(value)
+  } catch {
+    // Literal percent signs are valid input data.
+  }
+  if (DATABASE_ID.test(decoded)) return [`${field} contains a hard-coded database ID`]
+  if (MACHINE_PATH.test(decoded)) return [`${field} contains a machine-local file path`]
+  if (isRoute && (NUMERIC_PATH_SEGMENT.test(decoded) || NUMERIC_ID_QUERY.test(decoded))) {
+    return [`${field} contains a numeric record route or ID parameter`]
+  }
+  return []
+}
+
+/** Reject common captured IDs and file paths while allowing normal fixture names and form values. */
+export function portabilityFindings(plan) {
+  const findings = [
+    ...portableValue(plan.start, 'start', true),
+    ...portableValue(plan.prerequisites, 'prerequisites'),
+  ]
+  for (const [index, step] of plan.steps.entries()) {
+    const field = `step ${index + 1}`
+    findings.push(
+      ...portableValue(step.value, `${field} value`, step.action === 'navigate'),
+      ...portableValue(step.expect?.url, `${field} expected URL`, true),
+      ...portableValue(step.file?.name, `${field} file name`),
+    )
+    const groups = [
+      ['target', step.target],
+      ['destination', step.destination],
+      ['expected target', step.expect?.target],
+      ['form value', step.values],
+      ['expectation', { text: step.expect?.text, contains: step.expect?.contains, value: step.expect?.value }],
+    ]
+    for (const [group, values] of groups) {
+      for (const [key, value] of Object.entries(values ?? {})) {
+        findings.push(...portableValue(value, `${field} ${group} ${key}`))
+      }
+    }
+  }
+  return findings
+}
 
 // The only exception, stated under the flow where a reviewer sees it.
 const TEXT_TARGET_REASON = /^Text target: \S/
@@ -58,6 +109,14 @@ async function linkProblem(url, hasTextTargetReason) {
   }
   const start = new URL(plan.start || '/', link.origin)
   if (start.pathname !== link.pathname) return `the link opens ${link.pathname}, but its plan starts at ${start.pathname}`
+  const linkQuery = new URLSearchParams(link.search)
+  linkQuery.delete('_qa_plan')
+  const route = linkQuery.size ? `${link.pathname}?${linkQuery}` : link.pathname
+  const portability = [
+    ...portableValue(route, 'link route', true),
+    ...portabilityFindings(plan),
+  ]
+  if (portability.length) return `use stable seeded keys and open records through the UI: ${portability.join('; ')}`
   const fragile = hasTextTargetReason ? [] : fragileTargets(plan)
   if (fragile.length) return `add a data-testid and target it instead of wording: ${fragile.join('; ')}`
   return null
@@ -92,12 +151,44 @@ export async function checkQaSection(markdown) {
   return [...placeholders, ...problems.flat()]
 }
 
+/** Match each published link to a completed clean replay at the requested commit. */
+export async function replayFindings(markdown, replays, head) {
+  const [section] = blocksFrom(proseLines(markdown), /^## /).filter(([heading]) => heading.trim() === '## QA')
+  const links = section.map((line) => LINK_LINE.exec(line.trim())?.[1]).filter(Boolean)
+  const problems = await Promise.all(links.map(async (url) => {
+    const token = new URL(url).searchParams.get('_qa_plan')
+    const plan = await decode(token)
+    const replay = replays.find((entry) => entry.url === url && entry.head === head)
+    if (!replay?.seed?.trim()) return `"${plan.title}": missing clean replay with its seed command at ${head}`
+    const report = replay.report
+    const results = report?.results ?? []
+    const reportUrl = report?.env?.url
+    const reportToken = reportUrl && new URL(reportUrl, url).searchParams.get('_qa_plan')
+    const complete = results.length === plan.steps.length &&
+      results.every((result, index) => result.step === index + 1 && result.status === 'passed')
+    if (reportToken !== token || report.plan !== plan.id || !complete) {
+      return `"${plan.title}": replay must match the link and pass all ${plan.steps.length} steps`
+    }
+    return null
+  }))
+  return problems.filter(Boolean)
+}
+
 const isCommand = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
 if (isCommand) {
-  const [path] = process.argv.slice(2)
-  if (!path) throw Error('Usage: node check.mjs <description.md|->')
+  const { positionals: [path], values } = parseArgs({
+    allowPositionals: true,
+    options: { replays: { type: 'string' }, head: { type: 'string' } },
+  })
+  if (!path || Boolean(values.replays) !== Boolean(values.head)) {
+    throw Error('Usage: node check.mjs <description.md|-> [--replays <reports.json> --head <sha>]')
+  }
   const markdown = path === '-' ? await text(process.stdin) : await readFile(path, 'utf8')
   const problems = await checkQaSection(markdown)
+  if (!problems.length && values.replays) {
+    const replays = JSON.parse(await readFile(values.replays, 'utf8'))
+    problems.push(...await replayFindings(markdown, replays, values.head))
+  }
   problems.forEach((problem) => console.error(`QA guide: ${problem}`))
   if (problems.length) process.exitCode = 1
   else console.log('QA guide: passed')

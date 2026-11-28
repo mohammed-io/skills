@@ -75,6 +75,35 @@ test('the click action replays the full pointer sequence', async () => {
   assert.deepEqual(events, ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
 })
 
+test('wizard buttons preserve an open picker when advancing the flow', async () => {
+  const dom = page('<div role="dialog"><input id="picker-search"></div>')
+  const picker = document.querySelector('[role="dialog"]')
+  const search = document.getElementById('picker-search')
+  document.addEventListener('pointerdown', (event) => {
+    if (!picker.contains(event.target)) picker.remove()
+  })
+  saveSession({
+    version: 1, id: 'picker', title: 'Picker', config: { typingDelay: 0 },
+    steps: [{ label: 'Search', action: 'type', target: { id: 'picker-search' }, value: 'Toyota', expect: { value: 'Toyota' } }],
+  })
+  await mount()
+
+  for (const label of ['Next →', 'Act →']) {
+    const control = button(label)
+    control.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }))
+    const mouseDown = new window.MouseEvent('mousedown', { bubbles: true, composed: true, cancelable: true })
+    assert.equal(control.dispatchEvent(mouseDown), false)
+    control.click()
+    await sleep(100)
+  }
+
+  assert.equal(picker.isConnected, true)
+  assert.equal(search.value, 'Toyota')
+  assert.equal(session().results[0].status, 'passed')
+  dismiss()
+  dom.window.close()
+})
+
 test('a failed step can be skipped and the run finishes with the failure counted', async () => {
   page('<button id="save">Save</button>')
   saveSession({

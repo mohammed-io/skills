@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { fragileTargets, linkLine } from './check.mjs'
+import { fragileTargets, linkLine, portabilityFindings } from './check.mjs'
 import { encode } from './runner.mjs'
 
 const args = process.argv.slice(2)
@@ -14,6 +14,8 @@ const build = async (path) => {
   const plan = JSON.parse(await readFile(path, 'utf8'))
   const url = new URL(plan.start || '/', base)
   url.searchParams.set('_qa_plan', await encode(plan))
+  const portability = portabilityFindings(plan)
+  if (portability.length) throw Error(`use stable seeded keys and open records through the UI:\n  ${portability.join('\n  ')}`)
   const fragile = fragileTargets(plan)
   if (fragile.length && !allowTextTargets)
     throw Error(

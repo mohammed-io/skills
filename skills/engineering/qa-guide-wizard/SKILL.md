@@ -26,19 +26,28 @@ Write them as [plans](references/plans.md). **Target controls by `id` or `data-t
 
 Done when every claim has a step or a command, and every target is an `id`, `data-testid` or `name` that resolves to one element on its page.
 
-## 3. Prove
+## 3. Run the draft
 
-Run every flow and command on the PR's code before publishing. Never use production; ask before sending messages, moving money or deleting shared data. Take the project doc's pictures here, running the base branch in a separate worktree so uncommitted work is untouched.
+Provide repeatable, repository-relative setup and seed commands. Use synthetic records identifiable by a stable business key or a unique label. Start at a collection page and reach records through the UI. Keep database-generated IDs, personal accounts, saved session values, absolute local paths and machine-specific hosts out of plans and setup instructions.
 
-- Wrong step: fix the plan.
-- Product bug: report it, and keep its expectation as strict.
-- Could not run: mark it `unrun: <reason>`.
+Run every flow and backend command on the PR's code. Use the real app and a disposable database. Ask before sending messages, moving money or deleting shared data. Take the project doc's pictures here, using a separate worktree for the base.
 
-To drive flows with a browser tool, use [the browser API](references/browser-api.md).
+Fix a wrong step and rerun. Record product defects with the original expectation and the failing step. Mark a flow you cannot run `unrun: <reason>`.
 
-## 4. Publish
+## 4. Verify the finished guide
 
 Encode all flows at once, once per host in the project doc: `node <skill>/assets/encode.mjs flow1.json flow2.json <host>`. Links never chain.
+
+Once the guide, links and seed instructions are written, run a clean replay:
+
+1. Start the exact PR head against a second disposable database. Run only the written setup and seed instructions. Give the seeded records different generated IDs from the draft run. Use a fresh browser context with a seeded test sign-in.
+2. Open each exact link from the finished description. Follow its prerequisites and drive the visible wizard controls. When a step needs trusted input, do the action described by the step and use **Check**. Assert each journey's final outcome, including any backend state required by the claim.
+3. Save the runner report with the tested PR head, flow link and seed command. Require passed steps to equal total steps, with zero failed, skipped or pending. For a manual or display step, also capture the specific outcome it asks the tester to verify.
+4. Fix and restart the affected replay from a fresh state if a step fails, a fixture cannot be found, or setup needs an undocumented value. A blocked replay keeps its reason and cannot be reported as passed or QA complete.
+
+Use [the browser API](references/browser-api.md) to read the report. After publication, read back the guide and compare its links to the replayed links. A changed link or app commit requires another replay.
+
+## 5. Publish
 
 ### Link format
 
@@ -57,8 +66,10 @@ Follow the project doc's format, pictures and destinations exactly, with steps a
 Run the checker on the description before publishing, and again on what you read back:
 
 ```bash
-node <skill>/assets/check.mjs body.md   # or: gh pr view <number> --json body --jq .body | node <skill>/assets/check.mjs -
+node <skill>/assets/check.mjs body.md --replays replays.json --head <PR head SHA>
 ```
+
+`replays.json` is an array of `{ "url": "<exact guide link>", "head": "<tested commit>", "seed": "<setup and seed command>", "report": <runner report> }` objects. Use the report from the clean replay, including its original step results. Run the same command against the published description.
 
 Done only when it prints `QA guide: passed`. Fix the guide, never the checker. If it fails, the guide is not published and the work is not finished.
 

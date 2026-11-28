@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkQaSection } from './check.mjs'
+import { checkQaSection, replayFindings } from './check.mjs'
 import { encode } from './runner.mjs'
 
 const CHECKER = join(dirname(fileURLToPath(import.meta.url)), 'check.mjs')
@@ -77,4 +77,50 @@ test('the command exits non-zero and names the problem', () => {
   assert.equal(failed.status, 1)
   assert.match(failed.stderr, /placeholder/)
   assert.equal(run(good).status, 0)
+})
+
+test('rejects generated fixture IDs in links, navigation, expected routes and test IDs', async () => {
+  const id = '40000000-0000-4000-8000-000000000002'
+  const start = `/orders/${id}`
+  const captured = await encode({
+    ...PLAN,
+    start,
+    steps: [
+      { label: 'Open the record', action: 'navigate', value: '/orders/123', expect: { url: '/order?id=123' } },
+      { label: 'See the record', action: 'assert', expect: { target: { 'data-testid': `row-${id}` } } },
+    ],
+  })
+  const body = guide(`[Open the QA flow](http://localhost:5173${start}?_qa_plan=${captured})`)
+  const [problem] = await checkQaSection(body)
+  assert.match(problem, /start contains a hard-coded database ID/)
+  assert.match(problem, /step 1 value contains a numeric record route/)
+  assert.match(problem, /step 1 expected URL contains a numeric record route/)
+  assert.match(problem, /step 2 expected target data-testid contains a hard-coded database ID/)
+})
+
+test('accepts stable fixture keys and numeric business inputs', async () => {
+  const portable = await encode({
+    ...PLAN,
+    prerequisites: 'Seed the QA Corolla fixture',
+    steps: [{
+      label: 'Fill the model year', action: 'fillForm', target: { id: 'order-form' },
+      values: { year: '2020' }, expect: { target: { name: 'year' }, value: '2020' },
+    }],
+  })
+  const body = guide(`[Open the QA flow](http://localhost:5173/orders?_qa_plan=${portable})`)
+  assert.deepEqual(await checkQaSection(body), [])
+})
+
+test('requires the exact link and head and a passing result for every step', async () => {
+  const replay = {
+    url, head: 'new-head', seed: 'bun run qa:seed',
+    report: { plan: PLAN.id, env: { url }, results: [{ step: 1, status: 'passed' }] },
+  }
+  assert.deepEqual(await replayFindings(good, [replay], 'new-head'), [])
+  assert.match((await replayFindings(good, [replay], 'old-head'))[0], /missing clean replay/)
+  assert.match((await replayFindings(good, [{ ...replay, url: url + '&old=1' }], 'new-head'))[0], /missing clean replay/)
+  const incomplete = { ...replay, report: { ...replay.report, results: [] } }
+  assert.match((await replayFindings(good, [incomplete], 'new-head'))[0], /pass all 1 steps/)
+  const skipped = { ...replay, report: { ...replay.report, results: [{ step: 1, status: 'skipped' }] } }
+  assert.match((await replayFindings(good, [skipped], 'new-head'))[0], /pass all 1 steps/)
 })

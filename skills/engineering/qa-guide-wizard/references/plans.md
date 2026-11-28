@@ -35,7 +35,7 @@ Pick controls by what the code names them, never by what the screen says: wordin
 2. `data-testid`. **When a control has no stable `id`, add a `data-testid` to the app code in the pull request**, then target it.
 3. `name`, for form fields.
 
-Add the attribute to the element that receives the click or input. If a shared component renders it, pass the attribute through to that element. Name it `<feature>-<control>` (`reward-save`); for a list row, include the record's stable key (`reward-row-qa-coffee`), not its position. Adding an attribute changes no behaviour, but the project's checks still apply.
+Add the attribute to the element that receives the click or input. If a shared component renders it, pass the attribute through to that element. Name it `<feature>-<control>` (`reward-save`); for a list row, include the record's stable key (`reward-row-qa-coffee`), not its position or database ID. Adding an attribute changes no behaviour, but the project's checks still apply.
 
 If you may not change code, do not fall back to text: write the plan with the `data-testid` names it needs, mark the flow `unrun: needs data-testid <names>`, and list the files to change.
 
@@ -76,7 +76,8 @@ A person must be able to follow each step without the Act button.
 - One flow per user journey, each with its own `id`, `title` and link.
 - One action per step. The label names the control as it appears on screen, then the outcome. No step numbers; the runner adds them.
 - `prerequisites` states role, data and flags. Sign-in belongs there, not in steps, unless sign-in is under test.
-- `start` is the page nearest the change. For an edit, open the list and click a row; the tester never pastes an id.
+- `start` is the nearest stable route. For an edit, open the list, search for the fixture's unique seeded label, and click the matching row by its stable test ID. Scope assertions to the record or outcome reached through the UI.
+- Setup must work on a fresh checkout with the documented local host, test role and repository-relative seed command. Seed a stable, human-readable key for discovery and let the database assign its own ID. A second seed with different generated IDs must pass the same URL and steps.
 - After a save, reopen the record and expect the stored value.
 
 ## Expectations
