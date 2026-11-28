@@ -18,7 +18,7 @@
     {
       "label": "Click Save reward; the confirmation appears",
       "action": "click",
-      "target": {"text": "Save reward"},
+      "target": {"data-testid": "reward-save"},
       "expect": {"text": "Reward created"}
     }
   ]
@@ -26,6 +26,22 @@
 ```
 
 The targets are illustrative; inspect the real markup.
+
+## Targets
+
+Pick controls by what the code names them, never by what the screen says: wording changes and translations break text targets. In order:
+
+1. `id`, when the control already has a stable one (not generated at render).
+2. `data-testid`. **When a control has no stable `id`, add a `data-testid` to the app code in the pull request**, then target it.
+3. `name`, for form fields.
+
+Add the attribute to the element that receives the click or input. If a shared component renders it, pass the attribute through to that element. Name it `<feature>-<control>` (`reward-save`); for a list row, include the record's stable key (`reward-row-qa-coffee`), not its position. Adding an attribute changes no behaviour, but the project's checks still apply.
+
+If you may not change code, do not fall back to text: list the controls that need a `data-testid` and mark their flows `unrun: <reason>`.
+
+`encode.mjs` refuses a `target`, `destination` or `expect.target` without `id`, `data-testid` or `name`. Only for a control you cannot edit, such as a third-party widget, run it with `QA_ALLOW_TEXT_TARGETS=1` and say which control in the pull request.
+
+`expect.text` and `expect.contains` assert wording. Use them when the wording is the claim, such as an error message; otherwise expect a target by its id, with `visible`, `value`, `checked`, `disabled` or `count`.
 
 ## Writing steps
 
@@ -36,7 +52,6 @@ A person must be able to follow each step without the Act button.
 - `prerequisites` states role, data and flags. Sign-in belongs there, not in steps, unless sign-in is under test.
 - `start` is the page nearest the change. For an edit, open the list and click a row; the tester never pastes an id.
 - After a save, reopen the record and expect the stored value.
-- Pair `role` with `text` when text is ambiguous: `{"role":"button","text":"All time"}`.
 
 ## Expectations
 

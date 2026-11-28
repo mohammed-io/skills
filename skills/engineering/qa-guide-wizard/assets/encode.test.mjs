@@ -24,7 +24,12 @@ const writePlan = (name, plan) => {
   writeFileSync(path, JSON.stringify(plan))
   return path
 }
-const run = (args) => spawnSync(process.execPath, [ENCODER, ...args], { encoding: 'utf8' })
+const run = (args, env = {}) =>
+  spawnSync(process.execPath, [ENCODER, ...args], { encoding: 'utf8', env: { ...process.env, QA_ALLOW_TEXT_TARGETS: '', ...env } })
+const clicking = (target) => ({
+  ...ONE,
+  steps: [{ label: 'Click save', action: 'click', target, expect: { text: 'Saved' } }],
+})
 
 /** The URL inside a printed link line; fails when the line has another form. */
 const urlIn = (line) => {
@@ -58,6 +63,43 @@ test('two plans print a title and a link on each line', () => {
     assert.ok(url.startsWith(BASE + '/'), url)
     assert.match(url, /_qa_plan=2\./)
   })
+})
+
+test('refuses targets that pick a control by its wording', () => {
+  for (const target of [{ text: 'Save' }, { contains: 'Sav' }, { role: 'button', text: 'Save' }, { 'aria-label': 'Save' }]) {
+    const path = writePlan('fragile.json', clicking(target))
+    const { status, stdout, stderr } = run([path, BASE])
+    assert.equal(status, 1, JSON.stringify(target))
+    assert.equal(stdout, '')
+    assert.match(stderr, /Add a data-testid/)
+    assert.match(stderr, /step 1 "Click save"/)
+  }
+})
+
+test('refuses a worded target inside an expectation', () => {
+  const path = writePlan('expect-target.json', {
+    ...ONE,
+    steps: [{ label: 'See the sheet', action: 'assert', expect: { target: { text: 'Rewards' }, visible: true } }],
+  })
+  const { status, stderr } = run([path, BASE])
+  assert.equal(status, 1)
+  assert.match(stderr, /Add a data-testid/)
+})
+
+test('encodes targets picked by id, data-testid or name', () => {
+  for (const target of [{ id: 'save' }, { 'data-testid': 'reward-save' }, { name: 'save' }, { role: 'button', 'data-testid': 'reward-save' }]) {
+    const path = writePlan('stable.json', clicking(target))
+    const { status, stderr } = run([path, BASE])
+    assert.equal(status, 0, stderr)
+  }
+})
+
+test('encodes a worded target when allowed for a control that cannot be edited, and says which', () => {
+  const path = writePlan('third-party.json', clicking({ text: 'Save' }))
+  const { status, stdout, stderr } = run([path, BASE], { QA_ALLOW_TEXT_TARGETS: '1' })
+  assert.equal(status, 0, stderr)
+  assert.match(stdout, /_qa_plan=2\./)
+  assert.match(stderr, /text targets allowed/)
 })
 
 test('a failing plan is reported but the remaining plans still encode', () => {

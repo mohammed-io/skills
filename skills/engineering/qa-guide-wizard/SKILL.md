@@ -22,7 +22,7 @@ Load the `qa-challenge` skill. Each claim gets:
 - **Works:** a flow on the success path.
 - **Breaks:** the attacks and recovery checks `qa-challenge` selects, as steps.
 
-Write them as [plans](references/plans.md). What a browser cannot check (rows, jobs, messages, races, outages) gets an exact command or test with its expected output. Show the command for the tests covering each claim, or mark it `untested`.
+Write them as [plans](references/plans.md). **Target controls by `id` or `data-testid`, never by their text.** When a control has neither, add a `data-testid` to the app code in the pull request, following [Targets](references/plans.md#targets). What a browser cannot check (rows, jobs, messages, races, outages) gets an exact command or test with its expected output. Show the command for the tests covering each claim, or mark it `untested`.
 
 Done when every claim has a step or a command.
 
