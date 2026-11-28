@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { linkLine } from './check.mjs'
+import { fragileTargets, linkLine } from './check.mjs'
 import { encode } from './runner.mjs'
 
 const args = process.argv.slice(2)
@@ -9,16 +9,6 @@ if (!plans.length) throw Error('Usage: node encode.mjs <plan.json>... [base-url]
 
 const budget = Number(process.env.QA_URL_BUDGET || 8000)
 const allowTextTargets = process.env.QA_ALLOW_TEXT_TARGETS === '1'
-// Kinds that survive a wording or translation change.
-const STABLE_KINDS = ['id', 'data-testid', 'name']
-
-/** One line per target that picks its control by what the screen says. */
-const fragileTargets = (plan) =>
-  plan.steps.flatMap((step, index) =>
-    [step.target, step.destination, step.expect?.target]
-      .filter((target) => target && !STABLE_KINDS.some((kind) => kind in target))
-      .map((target) => `step ${index + 1} "${step.label}": ${JSON.stringify(target)}`),
-  )
 
 const build = async (path) => {
   const plan = JSON.parse(await readFile(path, 'utf8'))
@@ -30,7 +20,10 @@ const build = async (path) => {
       `targets must use id, data-testid or name. Add a data-testid to each control in the app code. ` +
         `Only for a control you cannot edit, set QA_ALLOW_TEXT_TARGETS=1.\n  ${fragile.join('\n  ')}`,
     )
-  if (fragile.length) console.error(`${path}: text targets allowed:\n  ${fragile.join('\n  ')}`)
+  if (fragile.length)
+    console.error(
+      `${path}: text targets allowed. Write "Text target: <control and why it cannot be edited>" under this flow:\n  ${fragile.join('\n  ')}`,
+    )
   if (url.href.length > budget)
     throw Error(`URL is ${url.href.length} characters (budget ${budget}); split into smaller plans`)
   return { title: plan.title, url: url.href }

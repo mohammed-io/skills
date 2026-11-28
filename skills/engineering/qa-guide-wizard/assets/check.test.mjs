@@ -46,6 +46,27 @@ for (const [name, markdown] of Object.entries(rejected)) {
   })
 }
 
+test('rejects a published link that picks a control by its wording, and names the step', async () => {
+  const worded = await encode({
+    ...PLAN,
+    steps: [{ label: 'Open the order', action: 'click', target: { text: 'Open' }, expect: { text: 'Order' } }],
+  })
+  const body = guide(`[Open the QA flow](http://localhost:5173/orders?_qa_plan=${worded})`)
+  const [problem] = await checkQaSection(body)
+  assert.match(problem, /add a data-testid/)
+  assert.match(problem, /step 1 "Open the order"/)
+
+  // No environment switch gets it past the check: the reason has to be in the description.
+  const env = { ...process.env, QA_ALLOW_TEXT_TARGETS: '1' }
+  const forced = spawnSync(process.execPath, [CHECKER, '-'], { input: body, encoding: 'utf8', env })
+  assert.equal(forced.status, 1)
+
+  const explained = body.replace('Prerequisites: none', 'Prerequisites: none\nText target: the payment widget is third-party')
+  assert.deepEqual(await checkQaSection(explained), [])
+  const blank = body.replace('Prerequisites: none', 'Prerequisites: none\nText target:')
+  assert.notDeepEqual(await checkQaSection(blank), [])
+})
+
 test('accepts a change with no browser flow only when it says why', async () => {
   assert.deepEqual(await checkQaSection('## QA\nNo browser flow: a migration only'), [])
 })

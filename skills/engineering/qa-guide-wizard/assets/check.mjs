@@ -5,6 +5,20 @@ import { text } from 'node:stream/consumers'
 import { pathToFileURL } from 'node:url'
 import { decode } from './runner.mjs'
 
+// Kinds that survive a wording or translation change.
+const STABLE_KINDS = ['id', 'data-testid', 'name']
+
+/** One line per target that picks its control by what the screen says. */
+export const fragileTargets = (plan) =>
+  plan.steps.flatMap((step, index) =>
+    [step.target, step.destination, step.expect?.target]
+      .filter((target) => target && !STABLE_KINDS.some((kind) => kind in target))
+      .map((target) => `step ${index + 1} "${step.label}": ${JSON.stringify(target)}`),
+  )
+
+// The only exception, stated under the flow where a reviewer sees it.
+const TEXT_TARGET_REASON = /^Text target: \S/
+
 /** The one way a QA link is written in a pull request. */
 export const linkLine = (url) => `[Open the QA flow](${url.replaceAll('(', '%28').replaceAll(')', '%29')})`
 
@@ -32,7 +46,7 @@ function blocksFrom(lines, starts) {
   }, [])
 }
 
-async function linkProblem(url) {
+async function linkProblem(url, hasTextTargetReason) {
   const link = new URL(url)
   const token = link.searchParams.get('_qa_plan')
   if (!token) return 'the link has no _qa_plan token'
@@ -44,6 +58,8 @@ async function linkProblem(url) {
   }
   const start = new URL(plan.start || '/', link.origin)
   if (start.pathname !== link.pathname) return `the link opens ${link.pathname}, but its plan starts at ${start.pathname}`
+  const fragile = hasTextTargetReason ? [] : fragileTargets(plan)
+  if (fragile.length) return `add a data-testid and target it instead of wording: ${fragile.join('; ')}`
   return null
 }
 
@@ -53,7 +69,8 @@ async function flowProblems([heading, ...lines]) {
   if (links.length !== 1) {
     return [`"${heading}": needs exactly one line "${LINK_FORMAT}", found ${links.length}`]
   }
-  const problem = await linkProblem(links[0][1])
+  const hasTextTargetReason = lines.some((line) => TEXT_TARGET_REASON.test(line.trim()))
+  const problem = await linkProblem(links[0][1], hasTextTargetReason)
   return problem ? [`"${heading}": ${problem}`] : []
 }
 

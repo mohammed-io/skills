@@ -22,9 +22,9 @@ Load the `qa-challenge` skill. Each claim gets:
 - **Works:** a flow on the success path.
 - **Breaks:** the attacks and recovery checks `qa-challenge` selects, as steps.
 
-Write them as [plans](references/plans.md). **Target controls by `id` or `data-testid`, never by their text.** When a control has neither, add a `data-testid` to the app code in the pull request, following [Targets](references/plans.md#targets). What a browser cannot check (rows, jobs, messages, races, outages) gets an exact command or test with its expected output. Show the command for the tests covering each claim, or mark it `untested`.
+Write them as [plans](references/plans.md). **Target controls by `id` or `data-testid`, never by their text.** When a control has neither, add a `data-testid` to the app code in the pull request, following [Adding test ids](references/plans.md#adding-test-ids). To update a guide that targets text, follow [Rebuilding an older guide](references/plans.md#rebuilding-an-older-guide). What a browser cannot check (rows, jobs, messages, races, outages) gets an exact command or test with its expected output. Show the command for the tests covering each claim, or mark it `untested`.
 
-Done when every claim has a step or a command.
+Done when every claim has a step or a command, and every target is an `id`, `data-testid` or `name` that resolves to one element on its page.
 
 ## 3. Prove
 
@@ -48,7 +48,7 @@ Encode all flows at once, once per host in the project doc: `node <skill>/assets
 [Open the QA flow](<host><start path>?_qa_plan=<token>)
 ```
 
-The URL must carry the `_qa_plan` query parameter with the encoded token (`&_qa_plan=` when the start path already has a query). A URL without it is not a QA link. Never type, shorten or edit a link. A placeholder, a bare URL or other link text is not a link. An unrun flow still has its link, plus `unrun: <reason>`. A change with nothing to open in a browser says `No browser flow: <reason>` instead of flows.
+Targets are enforced: the checker fails any flow whose link targets a control by its wording. The URL must carry the `_qa_plan` query parameter with the encoded token (`&_qa_plan=` when the start path already has a query). A URL without it is not a QA link. Never type, shorten or edit a link. A placeholder, a bare URL or other link text is not a link. An unrun flow still has its link, plus `unrun: <reason>`. A change with nothing to open in a browser says `No browser flow: <reason>` instead of flows.
 
 Follow the project doc's format, pictures and destinations exactly, with steps and expectations taken from the plans. Unless asked for a draft, update the one existing QA section, preserve the rest, and read it back, checking that pictures render. Report a failed upload or write.
 

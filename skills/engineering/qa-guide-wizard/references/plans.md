@@ -37,11 +37,37 @@ Pick controls by what the code names them, never by what the screen says: wordin
 
 Add the attribute to the element that receives the click or input. If a shared component renders it, pass the attribute through to that element. Name it `<feature>-<control>` (`reward-save`); for a list row, include the record's stable key (`reward-row-qa-coffee`), not its position. Adding an attribute changes no behaviour, but the project's checks still apply.
 
-If you may not change code, do not fall back to text: list the controls that need a `data-testid` and mark their flows `unrun: <reason>`.
+If you may not change code, do not fall back to text: write the plan with the `data-testid` names it needs, mark the flow `unrun: needs data-testid <names>`, and list the files to change.
 
-`encode.mjs` refuses a `target`, `destination` or `expect.target` without `id`, `data-testid` or `name`. Only for a control you cannot edit, such as a third-party widget, run it with `QA_ALLOW_TEXT_TARGETS=1` and say which control in the pull request.
+`encode.mjs` and `check.mjs` refuse a `target`, `destination` or `expect.target` without `id`, `data-testid` or `name`. The only exception is a control you cannot edit, such as a third-party widget: encode with `QA_ALLOW_TEXT_TARGETS=1`, and write `Text target: <control and why it cannot be edited>` under that flow's heading. `check.mjs` fails the flow without that line. Never use it for a control in the project's own code.
 
 `expect.text` and `expect.contains` assert wording. Use them when the wording is the claim, such as an error message; otherwise expect a target by its id, with `visible`, `value`, `checked`, `disabled` or `count`.
+
+## Adding test ids
+
+Do this before encoding, for every control a flow acts on or expects.
+
+1. **List** the controls, flow by flow.
+2. **Find** each in the app code. Reuse a stable `id` or field `name`; otherwise add a `data-testid`.
+3. **Pass it through.** A shared or library component may drop unknown props. Give it to the element that receives the event, and check the page: `document.querySelectorAll('[data-testid="reward-save"]').length` is `1`.
+4. **Keep each one unique on screen.** Two controls with the same wording get different names, such as a dialog's opener and its confirm button: `reward-delete-open`, `reward-delete-confirm`. A list row carries its record's key.
+5. **Commit** the attributes in the same pull request and run the project's checks. Then run the flows on that commit.
+
+Done when every target resolves to exactly one element on the page it is used on.
+
+## Rebuilding an older guide
+
+A guide made before these rules may target wording that has since changed.
+
+1. Run `check.mjs` on the description. It names each flow and step that targets wording.
+2. Recover each plan from its link, so no step or expectation is lost:
+
+   ```bash
+   node --input-type=module -e "const { decode } = await import(process.argv[1]); console.log(JSON.stringify(await decode(process.argv[2]), null, 2))" <skill>/assets/runner.mjs <token>
+   ```
+
+3. Add the test ids as above, change only the targets, and keep every expectation as strict.
+4. Encode, run every flow on the new commit, and publish over the old section.
 
 ## Writing steps
 
