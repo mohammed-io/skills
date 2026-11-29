@@ -28,7 +28,7 @@ Done when every claim has a step or a command, and every target is an `id`, `dat
 
 ## 3. Run the draft
 
-Provide repeatable, repository-relative setup and seed commands. Use synthetic records identifiable by a stable business key or a unique label. Start at a collection page and reach records through the UI. Keep database-generated IDs, personal accounts, saved session values, absolute local paths and machine-specific hosts out of plans and setup instructions.
+If any flow needs data, include a `### Seed` section under `## QA`, before the flow headings. Make it a self-contained handoff an agent can run from the PR description. Include the disposable database and schema setup, executable repository-relative seed commands (or inline SQL), required flags, test roles and stable fixture labels with their expected starting state. Each flow names the fixture it needs in its prerequisites. Verify the seed from the published instructions during the clean replay. Use synthetic records identifiable by a stable business key or a unique label. Start at a collection page and reach records through the UI. Keep database-generated IDs, personal accounts, saved session values, absolute local paths and machine-specific hosts out of plans and setup instructions.
 
 Run every flow and backend command on the PR's code. Use the real app and a disposable database. Ask before sending messages, moving money or deleting shared data. Take the project doc's pictures here, using a separate worktree for the base.
 

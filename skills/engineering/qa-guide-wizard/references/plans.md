@@ -77,6 +77,7 @@ A person must be able to follow each step without the Act button.
 - One action per step. The label names the control as it appears on screen, then the outcome. No step numbers; the runner adds them.
 - `prerequisites` states role, data and flags. Sign-in belongs there, not in steps, unless sign-in is under test.
 - `start` is the nearest stable route. For an edit, open the list, search for the fixture's unique seeded label, and click the matching row by its stable test ID. Scope assertions to the record or outcome reached through the UI.
+- Put reusable setup in the PR’s `### Seed` section when a flow needs fixtures. State where to run the commands and how to reset a fixture after a flow changes it. List the expected fixture labels and starting values so the next agent can check the seed. Keep credentials out of the PR.
 - Setup must work on a fresh checkout with the documented local host, test role and repository-relative seed command. Seed a stable, human-readable key for discovery and let the database assign its own ID. A second seed with different generated IDs must pass the same URL and steps.
 - After a save, reopen the record and expect the stored value.
 
