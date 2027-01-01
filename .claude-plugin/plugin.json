@@ -1,6 +1,6 @@
 {
   "name": "mohammed-skills",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Mohammed's agent skills: engineering, QA and clinical decision support. Skills-first repo; the plugin ships exactly the promoted buckets.",
   "author": {
     "name": "Mohammed A. I",
@@ -49,6 +49,8 @@
     "./skills/engineering/qa-guide-wizard",
     "./skills/engineering/setup-qa-guide-wizard",
     "./skills/engineering/qa-challenge",
+    "./skills/engineering/ui-gate",
+    "./skills/engineering/setup-ui-gate",
     "./skills/medical/doctor-diagnose-assistant"
   ]
 }

@@ -61,6 +61,8 @@ Installed with the plugin as `/mohammed-skills:<skill>`. See `skills/engineering
 - **QA Guide Wizard** — guided browser QA flows and backend verification from PR changes, self-configured per project.
 - **Setup QA Guide Wizard** — run once per project: adds the runner script to the app (not production) and defines how QA appears on pull requests.
 - **QA Challenge** — challenge a change's assumptions, break it, and prove it recovers.
+- **UI Gate** — blocking gate for UI changes and screenshots: real rendered screens, light and dark, no picture on failure.
+- **Setup UI Gate** — run once per project: writes the gate's config and context.
 
 ### Medical
 
