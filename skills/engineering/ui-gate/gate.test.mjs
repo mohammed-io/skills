@@ -234,6 +234,37 @@ test("refuses a rule that names one page", async () => {
   }
 });
 
+test("leaves plain text links alone but sizes links that look like buttons", async () => {
+  const plain = `<div><a href="#">Edit</a></div><details><summary>Data table</summary></details>`;
+  const run = await render(document(plain));
+  assert.equal(run.code, 0, run.stdout);
+  const painted = await render(
+    document(`<a href="#" style="border:1px solid">Go</a><a href="#" style="background:#ddd">Buy</a>`)
+  );
+  assert.match(painted.stdout, /tap target: <a> "Go"/);
+  assert.match(painted.stdout, /tap target: <a> "Buy"/);
+});
+
+test("fails a select chevron that is native, crowded or under the text", async () => {
+  const field = (padding, inset, appearance = "none") =>
+    document(
+      `<div style="position:relative"><select style="appearance:${appearance};font-size:16px;width:100%;height:48px;padding-right:${padding}px"><option>All</option></select><svg style="position:absolute;right:${inset}px;top:16px" width="16" height="16"></svg></div>`
+    );
+  assert.equal((await render(field(40, 12))).code, 0);
+  assert.match((await render(field(40, 2))).stdout, /chevron is 2px from the edge/);
+  assert.match((await render(field(20, 12))).stdout, /text can run under the chevron/);
+  assert.match((await render(field(40, 12, "auto"))).stdout, /uses the browser's arrow/);
+});
+
+test("fails field text under 16px on phone widths only", async () => {
+  const small = `<input style="font-size:14px;height:48px"><input type="checkbox" style="width:48px;height:48px">`;
+  const run = await render(document(small));
+  assert.match(run.stdout, /\[320px light\] phone text: <input>/);
+  assert.equal((await render(document(small.replace("14px", "16px")))).code, 0);
+  const wide = `{ widths: [320, 800], photograph: 800, design: null }`;
+  assert.doesNotMatch((await render(document(small), { surface: wide })).stdout, /\[800px light\] phone text/);
+});
+
 test("honours a lower tap target only with a reason, never under 24px", async () => {
   const surface = (size, reason = `, tapTargetReason: "Dense table used with a mouse"`) =>
     `{ widths: [320, 390], photograph: 390, design: null, tapTarget: ${size}${reason} }`;

@@ -82,8 +82,20 @@ function inspectDocument({ tapTarget, errorHeadings }) {
     "button, a[href], input, select, textarea, summary",
     "[role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=menuitem]",
   ].join(", ");
+  // A link or disclosure that looks like plain text is sized by its text; padding it into a
+  // button-sized target is not wanted.
+  const isTextLink = (element) => {
+    if (!element.matches("a[href], summary") || element.childElementCount > 0) return false;
+    if (!element.textContent.trim()) return false;
+    const style = getComputedStyle(element);
+    const transparent = ["transparent", "rgba(0, 0, 0, 0)"].includes(style.backgroundColor);
+    const borderless = ["Top", "Right", "Bottom", "Left"].every(
+      (side) => Number.parseFloat(style[`border${side}Width`]) === 0
+    );
+    return transparent && borderless && style.boxShadow === "none";
+  };
   all
-    .filter((element) => element.matches(controls))
+    .filter((element) => element.matches(controls) && !isTextLink(element))
     .filter((element) => dialogs.length === 0 || dialogs.some((d) => d.contains(element)))
     // A link inside a sentence is sized by its text.
     .filter((element) => !element.closest("p"))
@@ -94,6 +106,49 @@ function inspectDocument({ tapTarget, errorHeadings }) {
         `tap target: ${name(element)} is ${Math.round(width)}x${Math.round(height)}, needs ${tapTarget}x${tapTarget}`
       );
     });
+
+  // The browser's own arrow ignores the field's padding, so a select draws its chevron itself:
+  // 8 to 20px inside the end edge, with the text kept clear of it.
+  const chevronFault = (select) => {
+    const style = getComputedStyle(select);
+    if (style.appearance !== "none") return "uses the browser's arrow; draw the chevron yourself";
+    const box = select.getBoundingClientRect();
+    const rtl = style.direction === "rtl";
+    const padding = Number.parseFloat(rtl ? style.paddingLeft : style.paddingRight);
+    const icon = [...select.parentElement.querySelectorAll("svg")]
+      .map((svg) => svg.getBoundingClientRect())
+      .find((rect) => rect.width > 0 && rect.left < box.right && rect.right > box.left);
+    if (!icon) {
+      return style.backgroundImage !== "none" && padding < 32
+        ? "text can run under the chevron; pad the end by 32px or more"
+        : null;
+    }
+    const gap = rtl ? icon.left - box.left : box.right - icon.right;
+    if (gap < 8 - TOLERANCE || gap > 20 + TOLERANCE) {
+      return `chevron is ${Math.round(gap)}px from the edge, needs 8 to 20px`;
+    }
+    const reserved = rtl ? icon.right - box.left : box.right - icon.left;
+    return padding < reserved + 4 - TOLERANCE ? "text can run under the chevron" : null;
+  };
+  all
+    .filter((element) => element.matches("select:not([multiple])") && element.size <= 1)
+    .forEach((select) => {
+      const fault = chevronFault(select);
+      if (fault) findings.push(`select chevron: ${name(select)} ${fault}`);
+    });
+
+  // iOS zooms the page when a focused field's text is under 16px.
+  const untyped = ["checkbox", "radio", "range", "file", "color", "button", "submit", "reset", "image", "hidden"]
+    .map((type) => `[type=${type}]`)
+    .join(", ");
+  if (viewport.width < 640) {
+    all
+      .filter((element) => element.matches("input, select, textarea") && !element.matches(untyped))
+      .filter((element) => Number.parseFloat(getComputedStyle(element).fontSize) < 16)
+      .forEach((element) =>
+        findings.push(`phone text: ${name(element)} is under 16px, which zooms the page on phones`)
+      );
+  }
 
   // A focus ring paints outside the box, so an ancestor that clips cuts it off. The painted edge
   // is the further of the outline (rect + offset + width) and the widest non-inset shadow spread.

@@ -30,6 +30,8 @@ RegExps take no `g` or `y` flag.
 | `tapTarget` | Default 44 (WCAG 2.5.5). Never below 24. Under 44 needs `tapTargetReason` |
 | `colorSchemes` | Default `["light", "dark"]`. One scheme needs `oneSchemeReason` |
 
+Plain text links and disclosures (no background, border, shadow or child elements) are not held to `tapTarget`. Buttons, fields, and anything that looks like one are.
+
 ## Rules hold on any screen
 
 A rule that reads `location`, a URL, a test id or an element id stops the gate. Rules never assert one page's content or flow. Keep only rules that are common, cheap and reliable (see SKILL.md).
