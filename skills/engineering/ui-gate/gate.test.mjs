@@ -3,9 +3,17 @@
 // package.json that resolves both.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -45,8 +53,9 @@ const config = ({
   renderRules = "[]",
   exceptions = "[]",
   errorHeadings = "[]",
+  detector = `impeccable: "detector"`,
 } = {}) => `export default {
-  tools: { playwright: ${JSON.stringify(TOOLS)}, parser: ${JSON.stringify(TOOLS)}, impeccable: "detector" },
+  tools: { playwright: ${JSON.stringify(TOOLS)}, parser: ${JSON.stringify(TOOLS)}, ${detector} },
   ui: { include: [/^app\\/.*\\.tsx$/], exclude: [/\\.test\\.tsx$/] },
   stories: null,
   errorHeadings: ${errorHeadings},
@@ -93,10 +102,12 @@ async function render(html, settings = {}, extra = []) {
   return { ...made, ...(await gate(made.root, [...args, ...extra])) };
 }
 
-test("writes a light and a dark picture when a screen passes", async () => {
-  const run = await render(document(BUTTON(44)));
+test("writes narrow, main and wide pictures in both schemes when a screen passes", async () => {
+  const surface = `{ widths: [320, 390, 800], photograph: 390, design: null }`;
+  const run = await render(document(BUTTON(44)), { surface });
   assert.equal(run.code, 0, run.stdout);
-  assert.ok(existsSync(run.picture) && existsSync(run.dark));
+  const files = ["shot", "shot-dark", "shot-320", "shot-320-dark", "shot-800", "shot-800-dark"];
+  files.forEach((file) => assert.ok(existsSync(join(run.root, `${file}.png`)), file));
 });
 
 test("writes no picture, and removes an old one, when a screen fails", async () => {
@@ -140,8 +151,21 @@ test("fails a focus ring a scroller clips and saves the crop", async () => {
     );
   const clipped = await render(row(2));
   assert.match(clipped.stdout, /focus ring clipped by div/);
-  assert.ok(existsSync(`${clipped.picture}-clip-1.png`));
+  const crops = readdirSync(clipped.root).filter((file) => /^shot.*\.png-clip-\d+\.png$/.test(file));
+  assert.ok(crops.length > 0, "the clipped crop is saved next to the picture");
   assert.equal((await render(row(4))).code, 0);
+});
+
+test("allows content inside a sideways scroller", async () => {
+  const scroller = `<div style="overflow-x:auto"><div style="width:600px;height:20px">chips</div></div>`;
+  const run = await render(document(scroller));
+  assert.equal(run.code, 0, run.stdout);
+});
+
+test("passes an element whose ring the lifted clip does not change", async () => {
+  const row = `<div style="overflow-x:auto;padding:2px"><button style="width:100px;height:48px">Next</button></div>`;
+  const run = await render(document(row));
+  assert.equal(run.code, 0, run.stdout);
 });
 
 test("fails page errors, project error headings and HTTP error screens", async () => {
@@ -183,15 +207,31 @@ test("reaches a state with click steps and fails a step that cannot run", async 
   assert.match(failed.stdout, /step failed: .*Missing/);
 });
 
-test("fails a must-see element that needs scrolling or sits under a bar", async () => {
-  const html = document(
-    `<div id="top">Total</div><div style="height:2000px"></div><div id="low">Pay</div><div id="covered">x</div><div style="position:fixed;inset:0 0 auto;height:10px;background:red"></div>`
-  );
-  const run = await render(html, {}, ["--must-see", "#low", "--must-see", "#gone"]);
-  assert.match(run.stdout, /must see: "#low" is not visible on open/);
-  assert.match(run.stdout, /must see: "#gone"/);
-  const covered = await render(html, {}, ["--must-see", "#top"]);
-  assert.match(covered.stdout, /must see: "#top"/);
+const marked = (text) => `<div data-ui-gate="on-open">${text}</div>`;
+
+test("fails a marked element that needs scrolling or sits under a bar", async () => {
+  const bar = `<div style="position:fixed;inset:0 0 auto;height:30px;background:red"></div>`;
+  const tall = `<div style="height:2000px"></div>`;
+  const run = await render(document(`${marked("Covered")}${tall}${marked("Low")}${bar}`));
+  assert.match(run.stdout, /not visible on open: <div> "Covered"/);
+  assert.match(run.stdout, /not visible on open: <div> "Low"/);
+  const seen = await render(document(`${marked("Top")}${tall}`), {}, ["--scroll", "bottom"]);
+  assert.equal(seen.code, 0, seen.stdout);
+});
+
+test("refuses a rule that names one page", async () => {
+  const rules = [
+    `() => location.pathname === "/orders" ? ["x"] : []`,
+    `() => document.querySelector("#total") ? ["x"] : []`,
+    `() => document.querySelector("[data-testid=pay]") ? ["x"] : []`,
+  ];
+  for (const rule of rules) {
+    const made = project({
+      renderRules: `[{ name: "one-page", surfaces: ["web"], check: ${rule} }]`,
+    });
+    const run = await gate(made.root, ["source", "--base", "HEAD"]);
+    assert.match(run.stdout, /renderRules\[0\] names one page/, rule);
+  }
 });
 
 test("honours a lower tap target only with a reason, never under 24px", async () => {
@@ -219,6 +259,20 @@ test("fails detector findings, accepting only a reasoned exception", async () =>
   const exceptions = `[{ antipattern: "low-contrast", snippet: "text #ffffff on #ff6600", reason: "Brand choice approved by the owner" }]`;
   assert.equal((await render(document("x"), { findings: [FINDING], exceptions })).code, 0);
 });
+
+const REAL_DETECTOR =
+  process.env.IMPECCABLE ?? join(homedir(), ".claude/skills/impeccable/scripts/impeccable");
+
+test(
+  "reports low contrast that exists only in dark mode, with the real detector",
+  { skip: !existsSync(REAL_DETECTOR) && "impeccable is not installed" },
+  async () => {
+    const faint = `body{background:#fff;color:#111}@media (prefers-color-scheme: dark){body{background:#111;color:#444}}`;
+    const run = await render(document("<p>Opening hours</p>", faint), { detector: "" });
+    assert.match(run.stdout, /\[390px dark\] impeccable low-contrast/);
+    assert.doesNotMatch(run.stdout, /\[390px light\] impeccable low-contrast/);
+  }
+);
 
 test("fails closed when the detector does not run", async () => {
   const run = await render(document("x"), { detectorExit: 1 });

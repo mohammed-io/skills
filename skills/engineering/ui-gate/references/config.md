@@ -24,11 +24,17 @@ RegExps take no `g` or `y` flag.
 | Key | Value |
 | --- | --- |
 | `widths` | Required. Two or more viewport widths, the narrowest 320 or less |
-| `photograph` | Required. The width that is pictured and scanned by the detector |
+| `photograph` | Required. The main width: scanned by the detector and pictured as `<name>.png`. The narrowest and widest are pictured too |
 | `design` | Required. Path of the design doc the detector reads, or `null` |
 | `height` | Default 844 |
 | `tapTarget` | Default 44 (WCAG 2.5.5). Never below 24. Under 44 needs `tapTargetReason` |
 | `colorSchemes` | Default `["light", "dark"]`. One scheme needs `oneSchemeReason` |
+
+## Rules hold on any screen
+
+A rule that reads `location`, a URL, a test id or an element id stops the gate. Rules never assert one page's content or flow. Keep only rules that are common, cheap and reliable (see SKILL.md).
+
+The built-in on-open check is driven by markup, not config: an element with `data-ui-gate="on-open"` must be visible without scrolling.
 
 ## Source rule
 

@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { basename, dirname, join, resolve } from "node:path";
 import { detectorFindings } from "./detector.mjs";
-import { pageFindings } from "./page-checks.mjs";
+import { onOpenFindings, pageFindings } from "./page-checks.mjs";
 
 const STEP_TIMEOUT = 10_000;
 const SETTLE_MS = 400;
@@ -89,7 +89,22 @@ const freePort = () =>
     });
   });
 
-function removeEarlierPictures(pictures) {
+/** The widths a person needs to judge a screen: narrowest, main and widest. */
+const picturedWidths = ({ widths, photograph }) =>
+  [...new Set([Math.min(...widths), photograph, Math.max(...widths)])].sort((a, b) => a - b);
+
+/** `shot.png` is the main width, first scheme; others add `-<width>` and `-dark`. */
+function picturePath(out, surface, width, schemeIndex) {
+  const size = width === surface.photograph ? "" : `-${width}`;
+  const scheme = schemeIndex === 0 ? "" : "-dark";
+  return out.replace(/\.png$/, `${size}${scheme}.png`);
+}
+
+function removeEarlierPictures(out, surface) {
+  // Every width, not only the pictured ones: a clipped ring leaves a crop named after its width.
+  const pictures = surface.widths.flatMap((width) =>
+    [0, 1].map((scheme) => picturePath(out, surface, width, scheme))
+  );
   pictures.forEach((picture) => {
     rmSync(picture, { force: true });
     if (!existsSync(dirname(picture))) return;
@@ -100,52 +115,67 @@ function removeEarlierPictures(pictures) {
   });
 }
 
-/** One colour scheme: every width checked, one width photographed and scanned. */
-async function renderScheme({ browser, scheme, run, out }) {
-  const { root, config, surfaceName, url, options, port } = run;
+/** One browser per colour scheme, so the schemes run side by side and the detector sees one page. */
+async function launchBrowser(root, config) {
+  const { chromium } = createRequire(resolve(root, config.tools.playwright))("playwright");
+  const port = await freePort();
+  const launch = { args: [`--remote-debugging-port=${port}`] };
+  const browser = await chromium
+    .launch(launch)
+    .catch(() => chromium.launch({ ...launch, channel: "chrome" }));
+  return { browser, port };
+}
+
+async function screenshot(page, fullPage) {
+  if (fullPage) {
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: page.viewportSize().width, height });
+  }
+  return page.screenshot({ animations: "disabled", fullPage });
+}
+
+/** One colour scheme: every width checked, the pictured ones captured, one scanned. */
+async function renderScheme({ scheme, schemeIndex, run }) {
+  const { root, config, surfaceName, url, options, steps } = run;
   const surface = config.surfaces[surfaceName];
   const rules = config.renderRules.filter((rule) => rule.surfaces.includes(surfaceName));
-  const photographed = Number(options.width ?? surface.photograph);
+  const pictured = picturedWidths(surface);
   const findings = [];
-  let picture;
+  const pictures = [];
+  const { browser, port } = await launchBrowser(root, config);
 
-  // A saved browser state carries sign-ins that need more than one cookie.
-  const context = await browser.newContext({
-    storageState: options["storage-state"],
-    colorScheme: scheme,
-  });
-  if (options.cookie) {
-    const [name, ...value] = options.cookie.split("=");
-    await context.addCookies([{ name, value: value.join("="), url: url.origin }]);
-  }
-  const page = await context.newPage();
-  page.on("pageerror", (error) => findings.push(`[${scheme}] page error: ${error.message}`));
   try {
+    // A saved browser state carries sign-ins that need more than one cookie.
+    const context = await browser.newContext({
+      storageState: options["storage-state"],
+      colorScheme: scheme,
+    });
+    if (options.cookie) {
+      const [name, ...value] = options.cookie.split("=");
+      await context.addCookies([{ name, value: value.join("="), url: url.origin }]);
+    }
+    const page = await context.newPage();
+    page.on("pageerror", (error) => findings.push(`[${scheme}] page error: ${error.message}`));
     for (const width of surface.widths) {
       await page.setViewportSize({ width, height: surface.height });
-      const opened = await open(page, url, run.steps);
-      if (options.scroll === "bottom") {
-        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      }
+      const opened = await open(page, url, steps);
       // Entry animations move sheets; measure once they have settled.
       await page.waitForTimeout(SETTLE_MS);
+      opened.push(...(await onOpenFindings(page)));
+      if (options.scroll === "bottom") {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await page.waitForTimeout(SETTLE_MS);
+      }
+      const file = picturePath(options.out, surface, width, schemeIndex);
       const found = await pageFindings(page, {
         surface,
         rules,
         errorHeadings: config.errorHeadings,
-        mustSee: options["must-see"],
-        out,
+        out: file,
       });
       findings.push(...[...opened, ...found].map((item) => `[${width}px ${scheme}] ${item}`));
-      if (width === photographed) {
-        if (options["full-page"]) {
-          const height = await page.evaluate(() => document.documentElement.scrollHeight);
-          await page.setViewportSize({ width, height });
-        }
-        picture = await page.screenshot({
-          animations: "disabled",
-          fullPage: options["full-page"],
-        });
+      if (pictured.includes(width)) {
+        pictures.push({ width, file, png: await screenshot(page, options["full-page"]) });
       }
       if (width === surface.photograph) {
         const detected = await detectorFindings({ root, config, surface: surfaceName, port, url });
@@ -153,9 +183,9 @@ async function renderScheme({ browser, scheme, run, out }) {
       }
     }
   } finally {
-    await context.close();
+    await browser.close();
   }
-  return { findings, picture };
+  return { findings, pictures };
 }
 
 export async function checkRender({ root, config, options }) {
@@ -165,37 +195,21 @@ export async function checkRender({ root, config, options }) {
   if (!surface || !href || !out?.endsWith(".png")) {
     throw new Error(`render needs --surface ${known}, --url and --out <name>.png`);
   }
-  if (options.width && !surface.widths.includes(Number(options.width))) {
-    throw new Error(`--width must be one of ${surface.widths.join(", ")}`);
-  }
-  const darkOut = out.replace(/\.png$/, "-dark.png");
-  removeEarlierPictures([out, darkOut]);
-  const pictureFor = (scheme, index) => (index === 0 ? out : darkOut);
+  removeEarlierPictures(out, surface);
 
   const url = new URL(href);
   const steps = options.steps ? JSON.parse(readFileSync(options.steps, "utf8")) : [];
-  const findings = isStoryUrl(url) ? await storyFindings(root, config.stories, url) : [];
-  const { chromium } = createRequire(resolve(root, config.tools.playwright))("playwright");
-  const port = await freePort();
-  const launch = { args: [`--remote-debugging-port=${port}`] };
-  const browser = await chromium
-    .launch(launch)
-    .catch(() => chromium.launch({ ...launch, channel: "chrome" }));
-  const run = { root, config, surfaceName, url, options, port, steps };
+  const story = isStoryUrl(url) ? await storyFindings(root, config.stories, url) : [];
+  const run = { root, config, surfaceName, url, options, steps };
+  const results = await Promise.all(
+    surface.colorSchemes.map((scheme, schemeIndex) => renderScheme({ scheme, schemeIndex, run }))
+  );
+  const findings = [...story, ...results.flatMap((result) => result.findings)];
+  const pictures = results.flatMap((result) => result.pictures);
 
-  const pictures = [];
-  try {
-    for (const [index, scheme] of surface.colorSchemes.entries()) {
-      const file = pictureFor(scheme, index);
-      const result = await renderScheme({ browser, scheme, run, out: file });
-      findings.push(...result.findings);
-      pictures.push({ file, png: result.picture });
-    }
-  } finally {
-    await browser.close();
-  }
-
-  const [first, second] = pictures;
+  const [first, second] = results.map((result) =>
+    result.pictures.find((picture) => picture.width === surface.photograph)
+  );
   if (second && first.png.equals(second.png)) {
     findings.push(
       "colour scheme: dark renders the same as light; fix it, or declare one scheme with its reason"

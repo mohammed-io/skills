@@ -15,7 +15,16 @@ const DEFAULT_HEIGHT = 844;
 const REASON_LENGTH = 15;
 const SNIPPET_LENGTH = 12; // shorter than this matches whole families of findings
 
-const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+// What ties a rule to one page: where it is, or an identifier only that page has.
+const PAGE_SPECIFIC =
+  /\blocation\b|https?:\/\/|data-testid|getElementById|(querySelector(All)?|matches|closest)\(\s*["'`][^"'`]*#[\w-]/;
+
+const anyScreenProblems = (where, code) =>
+  PAGE_SPECIFIC.test(String(code))
+    ? [`${where} names one page (a URL, location, test id or element id): rules hold on any screen`]
+    : [];
+
+const isObject =(value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isText = (value) => typeof value === "string" && value.trim() !== "";
 const isReason = (value) => isText(value) && value.trim().length >= REASON_LENGTH;
 const isPattern = (value) => value instanceof RegExp && !/[gy]/.test(value.flags);
@@ -85,6 +94,7 @@ function sourceRuleProblems(rule, index) {
     ...check(isText(rule.name), `${where}.name must be text`),
     ...check(isPattern(rule.files), `${where}.files must be a RegExp without g or y`),
     ...check(typeof rule.node === "function", `${where}.node must be a function`),
+    ...anyScreenProblems(where, rule.node),
   ];
 }
 
@@ -96,6 +106,7 @@ function renderRuleProblems(rule, index, surfaces) {
     ...check(isText(rule.name), `${where}.name must be text`),
     ...check(isNamedList(rule.surfaces, surfaces), `${where}.surfaces must name known surfaces`),
     ...check(typeof rule.check === "function", `${where}.check must be a function`),
+    ...anyScreenProblems(where, rule.check),
   ];
 }
 

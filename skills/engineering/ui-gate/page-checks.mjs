@@ -206,9 +206,9 @@ function inspectDocument({ tapTarget, errorHeadings }) {
   return { findings, candidates: clipCandidates() };
 }
 
-/** Runs inside the page: which of the selectors cannot be seen without scrolling. */
-function hiddenOnOpen(selectors) {
-  const { viewport, isVisible, TOLERANCE } = window.uiGate;
+/** Runs inside the page: marked elements that cannot be seen without scrolling. */
+function hiddenOnOpen(marker) {
+  const { viewport, isVisible, name, TOLERANCE } = window.uiGate;
   const seen = (element) => {
     const rect = element.getBoundingClientRect();
     const inside =
@@ -221,7 +221,20 @@ function hiddenOnOpen(selectors) {
     const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     return element.contains(top);
   };
-  return selectors.filter((selector) => ![...document.querySelectorAll(selector)].some(seen));
+  return (
+    [...document.querySelectorAll(marker)]
+      // A copy that is not laid out at this width has nothing to show.
+      .filter((element) => element.getClientRects().length > 0)
+      .filter((element) => !seen(element))
+      .map(name)
+  );
+}
+
+/** Call before any scrolling: what is marked `data-ui-gate="on-open"` must be on the first view. */
+export async function onOpenFindings(page) {
+  await page.evaluate(installHelpers);
+  const hidden = await page.evaluate(hiddenOnOpen, '[data-ui-gate="on-open"]');
+  return hidden.map((element) => `not visible on open: ${element}`);
 }
 
 async function ruleFindings(page, rule) {
@@ -234,9 +247,8 @@ async function ruleFindings(page, rule) {
 }
 
 /** Findings for the page as it is now. `surface` is a loaded surface config. */
-export async function pageFindings(page, { surface, rules = [], errorHeadings = [], mustSee = [], out }) {
+export async function pageFindings(page, { surface, rules = [], errorHeadings = [], out }) {
   await page.evaluate(installHelpers);
-  const hidden = await page.evaluate(hiddenOnOpen, mustSee);
   const { findings, candidates } = await page.evaluate(inspectDocument, {
     tapTarget: surface.tapTarget,
     errorHeadings: [...ERROR_HEADINGS, ...errorHeadings],
@@ -244,6 +256,5 @@ export async function pageFindings(page, { surface, rules = [], errorHeadings = 
   const custom = [];
   for (const rule of rules) custom.push(...(await ruleFindings(page, rule)));
   const clipped = await clipFindings(page, candidates, out);
-  const unseen = hidden.map((selector) => `must see: "${selector}" is not visible on open`);
-  return [...new Set([...unseen, ...findings, ...custom, ...clipped])];
+  return [...new Set([...findings, ...custom, ...clipped])];
 }

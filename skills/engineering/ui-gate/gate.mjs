@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * ui-gate source --base <ref>
- * ui-gate render --surface <name> --url <url> --out <file.png> [--must-see <selector>]...
- *   [--scroll bottom] [--width <px>] [--full-page]
+ * ui-gate render --surface <name> --url <url> --out <file.png>
+ *   [--scroll bottom] [--full-page]
  *   [--cookie name=value | --storage-state state.json] [--steps steps.json]   (running app only)
  *
  * Run from the worktree that serves the URL. Exit 0 only when there is no finding.
@@ -22,8 +22,6 @@ const { positionals, values } = parseArgs({
     out: { type: "string" },
     scroll: { type: "string" },
     "full-page": { type: "boolean", default: false },
-    width: { type: "string" },
-    "must-see": { type: "string", multiple: true, default: [] },
     cookie: { type: "string" },
     "storage-state": { type: "string" },
     steps: { type: "string" },
