@@ -30,7 +30,7 @@ RegExps take no `g` or `y` flag.
 | `tapTarget` | Default 44 (WCAG 2.5.5). Never below 24. Under 44 needs `tapTargetReason` |
 | `colorSchemes` | Default `["light", "dark"]`. One scheme needs `oneSchemeReason` |
 
-Plain text links and disclosures (no background, border, shadow or child elements) are not held to `tapTarget`. Buttons, fields, and anything that looks like one are.
+Plain text links and disclosures (no background, border, shadow or child elements) are not held to `tapTarget`. Buttons, fields, and anything that looks like one are. A radio or checkbox inside a `<label>` is sized by the label.
 
 ## Rules hold on any screen
 

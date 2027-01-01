@@ -85,14 +85,16 @@ function inspectDocument({ tapTarget, errorHeadings }) {
   // A link or disclosure that looks like plain text is sized by its text; padding it into a
   // button-sized target is not wanted.
   const isTextLink = (element) => {
-    if (!element.matches("a[href], summary") || element.childElementCount > 0) return false;
-    if (!element.textContent.trim()) return false;
+    if (!element.matches("a[href], summary") || !element.textContent.trim()) return false;
     const style = getComputedStyle(element);
+    // An inline link may wrap a span or an icon; a laid-out one with children is a control.
+    if (element.childElementCount > 0 && style.display !== "inline") return false;
     const transparent = ["transparent", "rgba(0, 0, 0, 0)"].includes(style.backgroundColor);
-    const borderless = ["Top", "Right", "Bottom", "Left"].every(
+    // A bottom border alone is an underline.
+    const borderless = ["Top", "Right", "Left"].every(
       (side) => Number.parseFloat(style[`border${side}Width`]) === 0
     );
-    return transparent && borderless && style.boxShadow === "none";
+    return transparent && borderless && style.boxShadow === "none" && style.backgroundImage === "none";
   };
   all
     .filter((element) => element.matches(controls) && !isTextLink(element))
@@ -100,7 +102,10 @@ function inspectDocument({ tapTarget, errorHeadings }) {
     // A link inside a sentence is sized by its text.
     .filter((element) => !element.closest("p"))
     .forEach((element) => {
-      const { width, height } = element.getBoundingClientRect();
+      const label = element.matches("[type=checkbox], [type=radio], [role=checkbox], [role=radio]")
+        ? element.closest("label")
+        : null;
+      const { width, height } = (label ?? element).getBoundingClientRect();
       if (width >= tapTarget - 0.5 && height >= tapTarget - 0.5) return;
       findings.push(
         `tap target: ${name(element)} is ${Math.round(width)}x${Math.round(height)}, needs ${tapTarget}x${tapTarget}`
@@ -117,7 +122,9 @@ function inspectDocument({ tapTarget, errorHeadings }) {
     const padding = Number.parseFloat(rtl ? style.paddingLeft : style.paddingRight);
     const icon = [...select.parentElement.querySelectorAll("svg")]
       .map((svg) => svg.getBoundingClientRect())
-      .find((rect) => rect.width > 0 && rect.left < box.right && rect.right > box.left);
+      .filter((rect) => rect.width > 0 && rect.left < box.right && rect.right > box.left)
+      .filter((rect) => (rtl ? rect.left + rect.right < box.left + box.right : rect.left + rect.right > box.left + box.right))
+      .sort((a, b) => (rtl ? a.left - b.left : b.right - a.right))[0];
     if (!icon) {
       return style.backgroundImage !== "none" && padding < 32
         ? "text can run under the chevron; pad the end by 32px or more"
@@ -149,6 +156,53 @@ function inspectDocument({ tapTarget, errorHeadings }) {
         findings.push(`phone text: ${name(element)} is under 16px, which zooms the page on phones`)
       );
   }
+
+  // A switch reads as a track only when it is clearly wider than tall.
+  all
+    .filter((element) => element.matches("[role=switch]"))
+    .forEach((element) => {
+      const style = getComputedStyle(element);
+      const unpainted =
+        ["transparent", "rgba(0, 0, 0, 0)"].includes(style.backgroundColor) &&
+        Number.parseFloat(style.borderTopWidth) === 0;
+      const { width, height } = element.getBoundingClientRect();
+      if (unpainted || height < 16 || width / height >= 1.5) return;
+      findings.push(
+        `squashed switch: ${name(element)} is ${Math.round(width)}x${Math.round(height)}, needs a width of 1.5 heights or more`
+      );
+    });
+
+  // A bordered box that is too small for its content lets it run over the border. Positioned,
+  // transformed and pulled (negative margin) children overlap on purpose.
+  const bordered = (style) =>
+    ["Top", "Right", "Bottom", "Left"].every(
+      (side) =>
+        Number.parseFloat(style[`border${side}Width`]) > 0 && style[`border${side}Style`] !== "none"
+    );
+  const placedOnPurpose = (style) =>
+    ["absolute", "fixed", "sticky"].includes(style.position) ||
+    style.transform !== "none" ||
+    style.translate !== "none" ||
+    ["Top", "Right", "Bottom", "Left"].some((side) => Number.parseFloat(style[`margin${side}`]) < 0);
+  all
+    .filter((element) => {
+      const style = getComputedStyle(element);
+      return bordered(style) && style.overflowX === "visible" && style.overflowY === "visible";
+    })
+    .filter((element) => !element.matches("table, fieldset, tr, td, th"))
+    .forEach((element) => {
+      const box = element.getBoundingClientRect();
+      const spill = [...element.children]
+        .filter((child) => isVisible(child) && !placedOnPurpose(getComputedStyle(child)))
+        .map((child) => {
+          const rect = child.getBoundingClientRect();
+          return Math.max(box.left - rect.left, rect.right - box.right, box.top - rect.top, rect.bottom - box.bottom);
+        })
+        .reduce((most, by) => Math.max(most, by), 0);
+      if (spill >= 0.5) {
+        findings.push(`content spills out of ${name(element)} by ${Math.round(spill * 10) / 10}px`);
+      }
+    });
 
   // A focus ring paints outside the box, so an ancestor that clips cuts it off. The painted edge
   // is the further of the outline (rect + offset + width) and the widest non-inset shadow spread.

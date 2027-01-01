@@ -7,7 +7,7 @@ description: Mandatory blocking gate for every UI change and UI screenshot. Use 
 
 No UI is done, and no screenshot is published, until the gate passes. The gate has two halves, and **a script PASS is only the first**:
 
-1. **The script** checks common faults in the rendered page, on every surface, in light and dark: content off screen, broken images, error screens, page errors, exactly one `<main>`, tap targets, select chevron spacing, 16px field text on phones, focus rings clipped (proved by comparing pixels), impeccable's detector, and the project's own rules.
+1. **The script** checks common faults in the rendered page, on every surface, in light and dark: content off screen, broken images, error screens, page errors, exactly one `<main>`, tap targets, select chevron spacing, squashed switches, content spilling over a box border, 16px field text on phones, focus rings clipped (proved by comparing pixels), impeccable's detector, and the project's own rules.
 2. **You open every screen's pictures and judge them.** No static rule sees hierarchy or meaning.
 
 **Violating the letter of these rules is violating their spirit.**

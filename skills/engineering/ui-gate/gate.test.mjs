@@ -265,6 +265,48 @@ test("fails field text under 16px on phone widths only", async () => {
   assert.doesNotMatch((await render(document(small), { surface: wide })).stdout, /\[800px light\] phone text/);
 });
 
+test("fails a switch that is nearly as tall as it is wide", async () => {
+  const toggle = (height) =>
+    document(`<button role="switch" aria-checked="true" style="width:56px;height:${height}px;padding:0"></button>`);
+  assert.match((await render(toggle(44))).stdout, /squashed switch/);
+  assert.doesNotMatch((await render(toggle(32))).stdout, /squashed switch/);
+});
+
+test("fails content spilling over its box border, not deliberate overlaps", async () => {
+  const stepper = (height, style = "") =>
+    document(
+      `<div style="box-sizing:border-box;border:1px solid;height:${height}px;display:flex"><span style="display:block;height:44px;width:44px;${style}"></span></div>`
+    );
+  assert.match((await render(stepper(44))).stdout, /content spills out of <div>/);
+  assert.match((await render(stepper(44.5))).stdout, /spills out of <div> "" by 0\.5px/);
+  assert.equal((await render(stepper(48))).code, 0);
+  assert.equal((await render(stepper(44, "margin-bottom:-4px;margin-top:-4px"))).code, 0);
+});
+
+test("reads wrapped and underlined links as text, and gradients as buttons", async () => {
+  const text = `<div><a href="#"><span>Privacy</span></a></div><div><a href="#" style="border-bottom:1px solid">Terms</a></div>`;
+  assert.equal((await render(document(text))).code, 0);
+  const pill = `<div><a href="#" style="background-image:linear-gradient(red,red)">Buy</a></div>`;
+  assert.match((await render(document(pill))).stdout, /tap target: <a> "Buy"/);
+});
+
+test("accepts a switch's unpainted touch area and a select with a leading icon", async () => {
+  const area = `<button role="switch" aria-checked="true" style="width:48px;height:48px;padding:0;border:0;background:none"></button>`;
+  assert.equal((await render(document(area))).code, 0);
+  const icon = (side, at) => `<svg style="position:absolute;${side}:${at}px;top:16px" width="16" height="16"></svg>`;
+  const field = `<div style="position:relative"><select style="appearance:none;font-size:16px;width:100%;height:48px;padding:0 40px"><option>All</option></select>${icon("left", 12)}${icon("right", 12)}</div>`;
+  assert.equal((await render(document(field))).code, 0);
+});
+
+test("sizes a labelled radio by its label and ignores a leading icon in a select", async () => {
+  const radio = (height) =>
+    document(`<label style="display:block;height:${height}px"><input type="radio" style="margin:0">Pick</label>`);
+  assert.equal((await render(radio(48))).code, 0);
+  assert.match((await render(radio(20))).stdout, /tap target: <input>/);
+  const search = `<div style="position:relative"><svg style="position:absolute;left:12px;top:16px" width="16" height="16"></svg><select style="appearance:none;font-size:16px;width:100%;height:48px"><option>All</option></select></div>`;
+  assert.equal((await render(document(search))).code, 0);
+});
+
 test("honours a lower tap target only with a reason, never under 24px", async () => {
   const surface = (size, reason = `, tapTargetReason: "Dense table used with a mouse"`) =>
     `{ widths: [320, 390], photograph: 390, design: null, tapTarget: ${size}${reason} }`;
