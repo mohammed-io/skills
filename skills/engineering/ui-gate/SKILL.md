@@ -12,6 +12,28 @@ No UI is done, and no screenshot is published, until the gate passes. The gate h
 
 **Violating the letter of these rules is violating their spirit.**
 
+## Real app first (required)
+
+**Evidence comes from the running app.** That includes the hard states: loading, empty, failed, long content and no permission. Try to reach each one there before anything else:
+
+| State | How, in the running app |
+| --- | --- |
+| Loading | `--hold "<url glob>"`: the request is never answered |
+| Failed or offline | `--fail "<url glob>"` (network drop) or `--stub "<url glob>=500"` |
+| No permission | a seeded account without it, or `--stub "<url glob>=403"` |
+| Empty | seeded throwaway data with none, or `--stub "<url glob>=200,empty.json"` |
+| Long content | seeded long names and many rows, or `--stub "<url glob>=200,long.json"` |
+
+A failing run winds the page's clock past retry delays before the check; still look that the picture shows the failure and not a spinner. Prefer seeded data; stub what seeding cannot produce. The flags are given per run, never written in the config, and repeat as needed. A flag that matches no request fails the run. They act on requests the browser makes: data rendered on the server has to be seeded, or reached by clicking through (`--steps`) so the browser asks for it.
+
+A Storybook story or similar is the **last resort**, only where the config allows stories, and the report says why the running app could not show the state. Otherwise the state is `not verified`, with why.
+
+| Excuse | Reality |
+| --- | --- |
+| "There is already a story for it" | A story is not the app. Try the app first. |
+| "I cannot make the server fail" | `--fail` or `--stub`. |
+| "The data is hard to set up" | Seed it or stub it, or report `not verified`. |
+
 ## Look at every picture (required)
 
 A pass writes each screen at its narrowest, main and widest width, in every scheme: `<name>.png`, `<name>-dark.png`, `<name>-320.png`, `<name>-320-dark.png` and so on. **Open all of them**, for every screen and state, and judge:
@@ -64,6 +86,7 @@ A failure writes no picture.
 | Signed in with a saved Playwright state | `--storage-state state.json` |
 | Reach a state by clicking and typing | `--steps steps.json` |
 | Picture the bottom, or the whole page | `--scroll bottom`, `--full-page` |
+| Reach a loading, failed or stubbed state | `--hold`, `--fail`, `--stub` (above) |
 
 `steps.json` is a list such as `[{"role":"button","name":"Next"},{"label":"Name","value":"Sam"}]`. Steps replay at every width and scheme, so they never submit: do the submitting flow yourself, then gate the screen it leaves.
 
@@ -83,7 +106,7 @@ The script cannot see waits, so check them yourself, by reading the diff and by 
 - The first load of a list or record has a loading and an empty state, and neither shifts the layout when data lands.
 - **Tabs and view switches change at once.** A tab, segmented control or similar switch never waits for data: the new panel shows first, and its data loads inside it with its own loading state. Read the diff for a fetch, route loader or `await` that sits between the tap and the switch.
 
-**Look at it.** Slow the network in the running app (DevTools throttling or CDP `Network.emulateNetworkConditions`), hold each wait on screen, capture it and judge: can a person tell at a glance that their action was received? Do the same for the failed state with the network off. With the network slowed, also click each tab or view switch on the screen: the selection and the panel must change immediately.
+**Look at it.** Render each wait with `--hold` and its failure with `--fail` or `--stub` (with `--steps` when a click starts it), and judge: can a person tell at a glance that their action was received? For what the flags cannot hold, slow or cut the network in the running app (DevTools or CDP `Network.emulateNetworkConditions`). With the network slowed, also click each tab or view switch on the screen: the selection and the panel must change immediately.
 
 ## Rules for what slipped through
 
@@ -96,8 +119,8 @@ When a UI problem got past the script (found by you, a reviewer, QA or a user), 
 
 ## Absolute rules
 
-1. **Evidence is the real screen.** Run the changed flows in the local app against throwaway data, never production. A committed story, where the config allows stories, covers only a state the app cannot reach locally, and the report says why. Never write a harness, throwaway story, wrapper `<main>`, extra width or padding, or a made-up heading to get a picture.
-2. **A state you cannot reach gets a committed story or a seed**, never a way around. A broken story or mock is a bug to fix.
+1. **Evidence is the real screen.** Run the changed flows in the local app against throwaway data, never production (see "Real app first"). Never write a harness, throwaway story, wrapper `<main>`, extra width or padding, or a made-up heading to get a picture.
+2. **A state you cannot reach is never faked.** Seed it or stub its request; a committed story is the last resort. A broken story or mock is a bug to fix.
 3. **After pictures come only from `--out`.** No manual, browser-tool or cropped substitutes. Two exceptions: a Before picture is a plain capture of the base branch in the same state, and a wait held on screen is captured by hand.
 4. **A finding is fixed in the code.** Never edit the gate, loosen the config, add an exception or a detector ignore, retry until green or reword the finding. Only the project owner approves a new exception, and it is written in the config with its reason.
 5. **A finding that predates the diff** is still fixed if it is on a changed screen. If you cannot, stop and ask; publish nothing for that screen.
@@ -115,7 +138,7 @@ When a UI problem got past the script (found by you, a reviewer, QA or a user), 
 
 Per screen or state:
 
-- URL and `PASS`;
+- URL, `PASS`, and how the state was reached (seed, steps, `--hold`, `--fail`, `--stub`, or a story and why);
 - **Looked at:** the pictures you opened, and what you judged in them;
 - findings, or "none found" after looking.
 

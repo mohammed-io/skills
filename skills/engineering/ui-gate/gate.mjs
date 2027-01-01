@@ -4,6 +4,7 @@
  * ui-gate render --surface <name> --url <url> --out <file.png>
  *   [--scroll bottom] [--full-page]
  *   [--cookie name=value | --storage-state state.json] [--steps steps.json]   (running app only)
+ *   [--hold <url glob>] [--fail <url glob>] [--stub <url glob>=<status>[,<body file>]]
  *
  * Run from the worktree that serves the URL. Exit 0 only when there is no finding.
  */
@@ -25,6 +26,9 @@ const { positionals, values } = parseArgs({
     cookie: { type: "string" },
     "storage-state": { type: "string" },
     steps: { type: "string" },
+    hold: { type: "string", multiple: true },
+    fail: { type: "string", multiple: true },
+    stub: { type: "string", multiple: true },
   },
 });
 
