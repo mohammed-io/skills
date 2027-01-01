@@ -260,6 +260,54 @@ test("fails detector findings, accepting only a reasoned exception", async () =>
   assert.equal((await render(document("x"), { findings: [FINDING], exceptions })).code, 0);
 });
 
+/** A screen that shows what its one data request is doing. */
+const LOADER = document(`<p id="state">Loading</p><script>
+  const show = (text) => { state.textContent = text; };
+  fetch("/items").then(async (answer) => {
+    if (!answer.ok) return show("Refused " + answer.status);
+    const items = await answer.json();
+    show(items.length ? "Items " + items.join() : "No items");
+  }).catch(() => show("Offline"));
+</script>`);
+
+// A render rule that reports the text on screen, so a test can see which state was reached.
+const SAYS = `[{ name: "says", surfaces: ["web"], check: () => [document.querySelector("main p").textContent] }]`;
+
+test("holds, drops and answers requests to reach states in the running app", async () => {
+  pages.set("/items", "[1]");
+  const reach = (flags) => render(LOADER, { renderRules: SAYS }, flags);
+  assert.match((await reach([])).stdout, /says: Items 1/);
+  assert.match((await reach(["--hold", "**/items"])).stdout, /says: Loading/);
+  assert.match((await reach(["--fail", "**/items"])).stdout, /says: Offline/);
+  assert.match((await reach(["--stub", "**/items=403"])).stdout, /says: Refused 403/);
+
+  const body = join(project().root, "long.json");
+  writeFileSync(body, JSON.stringify(["a very long name"]));
+  const long = await reach(["--stub", `**/items=200,${body}`]);
+  assert.match(long.stdout, /says: Items a very long name/);
+});
+
+test("waits out retries, so the failed state is what gets checked", async () => {
+  const retrying = document(`<p id="state">Loading</p><script>
+    const load = (delay) => fetch("/items").catch(() =>
+      delay > 2000 ? (state.textContent = "Gave up") : setTimeout(load, delay, delay * 2));
+    load(1000);
+  </script>`);
+  const run = await render(retrying, { renderRules: SAYS }, ["--fail", "**/items"]);
+  assert.match(run.stdout, /says: Gave up/);
+});
+
+test("passes a held loading state and fails a request rule that matched nothing", async () => {
+  pages.set("/items", "[1]");
+  const held = await render(LOADER, {}, ["--hold", "**/items"]);
+  assert.equal(held.code, 0, held.stdout);
+  assert.ok(existsSync(held.picture));
+
+  const missed = await render(LOADER, {}, ["--fail", "**/nothing"]);
+  assert.match(missed.stdout, /--fail \*\*\/nothing matched no request/);
+  assert.equal(existsSync(missed.picture), false);
+});
+
 const REAL_DETECTOR =
   process.env.IMPECCABLE ?? join(homedir(), ".claude/skills/impeccable/scripts/impeccable");
 

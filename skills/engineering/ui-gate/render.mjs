@@ -7,6 +7,7 @@ import { createServer } from "node:net";
 import { basename, dirname, join, resolve } from "node:path";
 import { detectorFindings } from "./detector.mjs";
 import { onOpenFindings, pageFindings } from "./page-checks.mjs";
+import { applyRules, requestRules, trackRequests } from "./states.mjs";
 
 const STEP_TIMEOUT = 10_000;
 const SETTLE_MS = 400;
@@ -67,8 +68,10 @@ async function openStory(page) {
   return phase === "finished" && !threw && !crashed ? [] : ["story: render or play failed"];
 }
 
-async function open(page, url, steps) {
-  const response = await page.goto(url.href, { waitUntil: "networkidle" });
+/** `quiet` replaces the network-idle wait for runs with request rules that need it. */
+async function open(page, url, steps, quiet) {
+  const response = await page.goto(url.href, { waitUntil: quiet ? "load" : "networkidle" });
+  await quiet?.();
   if (isStoryUrl(url)) return openStory(page);
   // A signed-out session lands on the login page, which would otherwise pass.
   const landed = new URL(page.url()).pathname;
@@ -149,16 +152,20 @@ async function renderScheme({ scheme, schemeIndex, run }) {
     const context = await browser.newContext({
       storageState: options["storage-state"],
       colorScheme: scheme,
+      // A service worker would answer before the request rules see anything.
+      serviceWorkers: run.rules.length ? "block" : "allow",
     });
+    const requests = await applyRules(context, run.rules);
     if (options.cookie) {
       const [name, ...value] = options.cookie.split("=");
       await context.addCookies([{ name, value: value.join("="), url: url.origin }]);
     }
     const page = await context.newPage();
     page.on("pageerror", (error) => findings.push(`[${scheme}] page error: ${error.message}`));
+    const quiet = await trackRequests(page, run.rules, requests.held);
     for (const width of surface.widths) {
       await page.setViewportSize({ width, height: surface.height });
-      const opened = await open(page, url, steps);
+      const opened = await open(page, url, steps, quiet);
       // Entry animations move sheets; measure once they have settled.
       await page.waitForTimeout(SETTLE_MS);
       opened.push(...(await onOpenFindings(page)));
@@ -182,6 +189,7 @@ async function renderScheme({ scheme, schemeIndex, run }) {
         findings.push(...detected.map((item) => `[${width}px ${scheme}] ${item}`));
       }
     }
+    findings.push(...requests.unmatched().map((item) => `[${scheme}] ${item}`));
   } finally {
     await browser.close();
   }
@@ -200,7 +208,7 @@ export async function checkRender({ root, config, options }) {
   const url = new URL(href);
   const steps = options.steps ? JSON.parse(readFileSync(options.steps, "utf8")) : [];
   const story = isStoryUrl(url) ? await storyFindings(root, config.stories, url) : [];
-  const run = { root, config, surfaceName, url, options, steps };
+  const run = { root, config, surfaceName, url, options, steps, rules: requestRules(options) };
   const results = await Promise.all(
     surface.colorSchemes.map((scheme, schemeIndex) => renderScheme({ scheme, schemeIndex, run }))
   );

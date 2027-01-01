@@ -47,7 +47,7 @@ export default {
 <per surface: how to get a cookie or saved state for a test account>
 
 ## Data
-<how to make a throwaway database or seed, and states that need extra work>
+<how to make a throwaway database or seed; which requests to `--hold`, `--fail` or `--stub` for loading, failed and refused states; data rendered on the server, which has to be seeded>
 
 ## Design rules
 <design doc per surface, and the rules a person has to judge>
